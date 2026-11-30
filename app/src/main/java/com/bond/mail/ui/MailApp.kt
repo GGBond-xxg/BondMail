@@ -221,7 +221,6 @@ private const val OPEN_SOURCE_LICENSES = "about/open-source"
 private const val APP_LICENSE = "about/app-license"
 private const val PRIVACY_POLICY = "about/privacy"
 private const val DISCLAIMER = "about/disclaimer"
-private const val ACKNOWLEDGEMENTS = "about/acknowledgements"
 private const val DETAIL_SNAPSHOT_LIMIT = 16
 private const val COLLAPSED_ACCOUNT_LIMIT = 3
 
@@ -1155,14 +1154,6 @@ fun MailApp(
                                             store = { aboutChildBackBackground = it },
                                         )
                                     },
-                                    onOpenAcknowledgements = {
-                                        navigateAfterSnapshot(
-                                            expectedSourceRoute = ABOUT,
-                                            route = ACKNOWLEDGEMENTS,
-                                            capture = { aboutSnapshotLayer.toImageBitmap() },
-                                            store = { aboutChildBackBackground = it },
-                                        )
-                                    },
                                     onOpenPrivacyPolicy = {
                                         navigateAfterSnapshot(
                                             expectedSourceRoute = ABOUT,
@@ -1214,14 +1205,6 @@ fun MailApp(
                             motionEnabled = motionEnabled,
                             onBackCommitted = ::popBackStackOnce,
                         ) { requestBack -> AboutNoticeScreen("ai_disclaimer", onBack = requestBack) }
-                    }
-
-                    composable(route = ACKNOWLEDGEMENTS) {
-                        BondBackScreen(
-                            backgroundSnapshot = aboutChildBackBackground,
-                            motionEnabled = motionEnabled,
-                            onBackCommitted = ::popBackStackOnce,
-                        ) { requestBack -> AboutNoticeScreen("acknowledgements", onBack = requestBack) }
                     }
 
                     composable(

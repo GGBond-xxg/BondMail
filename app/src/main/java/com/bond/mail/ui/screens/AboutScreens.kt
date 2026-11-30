@@ -111,7 +111,6 @@ fun AboutScreen(
     onOpenPrivacyPolicy: () -> Unit,
     onOpenSponsorship: () -> Unit,
     onOpenDisclaimer: () -> Unit,
-    onOpenAcknowledgements: () -> Unit,
 ) {
     val context = LocalContext.current
     val externalLinkOpenFailed = tr("external_link_open_failed")
@@ -177,15 +176,6 @@ fun AboutScreen(
 
                 item {
                     AboutActionRow(
-                        icon = Icons.Default.FavoriteBorder,
-                        title = tr("acknowledgements_title"),
-                        subtitle = tr("acknowledgements_subtitle"),
-                        onClick = onOpenAcknowledgements,
-                    )
-                }
-
-                item {
-                    AboutActionRow(
                         icon = Icons.Default.Code,
                         title = tr("open_source_licenses"),
                         subtitle = tr("open_source_licenses_desc"),
@@ -246,10 +236,6 @@ fun AboutNoticeScreen(kind: String, onBack: () -> Unit) {
                 SelectionContainer {
                     Text(body, style = MaterialTheme.typography.bodyLarge)
                 }
-                // Pending personal approval: draft only, NOT rendered or stored in app assets.
-                // 感谢 北*烁（抖音号：551****1976）免费提供硅基流动 API 测试资源，
-                // 帮助 BondMail 验证 AI 邮件助手功能。此项支持不代表服务商官方赞助或背书。
-                // Keep this commented out until the contributor confirms the wording and visibility.
             }
         }
     }

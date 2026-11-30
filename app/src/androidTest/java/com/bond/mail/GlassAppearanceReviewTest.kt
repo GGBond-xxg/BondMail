@@ -54,7 +54,7 @@ class GlassAppearanceReviewTest {
                         LocalGlassEffects provides effects.value,
                         androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.onSurface,
                     ) {
-                        if (about.value) AboutScreen({}, false, false, {}, {}, {}, {}, {}, {}, {})
+                        if (about.value) AboutScreen({}, false, false, {}, {}, {}, {}, {}, {})
                         else Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
                             .statusBarsPadding().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                             Text("Glass 控件检查", style = MaterialTheme.typography.titleLarge)
