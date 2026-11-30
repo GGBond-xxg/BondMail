@@ -79,6 +79,7 @@ fun MessageCard(
     animateReadState: Boolean = false,
     shape: Shape = MailContentDefaults.SingleItemShape,
     modifier: Modifier = Modifier,
+    showDivider: Boolean = false,
 ) {
     val motionEnabled = bondMotionEnabled()
     val minimumHeight = when (density) {
@@ -155,6 +156,7 @@ fun MessageCard(
         selected = selected,
         onClick = onOpen,
         onLongClick = onLongClick,
+        showDivider = showDivider,
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
             if (unreadFraction > 0f && !selectionMode) {
@@ -173,7 +175,7 @@ fun MessageCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = minimumHeight)
-                    .padding(start = 16.dp, end = 8.dp, top = verticalPadding, bottom = verticalPadding),
+                    .padding(horizontal = MailContentDefaults.RowHorizontalPadding, vertical = verticalPadding),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(modifier = Modifier.size(avatarSize + 4.dp), contentAlignment = Alignment.Center) {

@@ -1,6 +1,7 @@
 package com.bond.mail.ui.screens
 
 import androidx.activity.compose.BackHandler
+import top.yukonga.miuix.kmp.utils.overScrollVertical
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animate
@@ -223,11 +224,6 @@ fun HomeScreen(
             .associate { it.email.trim().lowercase() to it.avatarText }
     }
     val selectedAccount = accountById[selectedAccountId]
-    // Rows already present when a mailbox becomes active are cache restoration, not a new-mail
-    // animation. IDs added later by the staged first sync receive a short K-9-style reveal.
-    val revealedMessageIds = remember(selectedAccountId, currentFolder) {
-        messages.mapTo(mutableSetOf()) { message -> message.id }
-    }
     var showSearch by rememberSaveable { mutableStateOf(false) }
     var searchSourceBounds by remember { mutableStateOf<Rect?>(null) }
     var pendingSearchMessage by remember { mutableStateOf<MessageListRow?>(null) }
@@ -382,7 +378,7 @@ fun HomeScreen(
             .background(MaterialTheme.bondSurfaces.page),
     ) {
         val listState = rememberLazyListState()
-        val listItemSpacing = if (materialLayout) MailContentDefaults.ItemSpacing else if (miuixLayout) 12.dp else 13.dp
+        val listItemSpacing = if (materialLayout) MailContentDefaults.ItemSpacing else 0.dp
         val listHorizontalInset = if (miuixLayout) 12.dp else 16.dp
         val scrollScope = rememberCoroutineScope()
         val listBottomContentPadding by animateDpAsState(
@@ -461,7 +457,9 @@ fun HomeScreen(
         ) {
             LazyColumn(
                     state = listState,
+                    overscrollEffect = null,
                     modifier = Modifier
+                        .then(if (miuixLayout) Modifier.overScrollVertical() else Modifier)
                         .then(if (glassEnabled) Modifier.layerBackdrop(glassBackdrop) else Modifier)
                         .fillMaxSize()
                         .pointerInput(Unit) {
@@ -513,9 +511,7 @@ fun HomeScreen(
                     // The folder header is a separate section, not another 3 dp grouped mail row.
                     // Together with the chip row's 4 dp inset this leaves a 16 dp visible gap.
                     Column(
-                        Modifier.padding(bottom = if (materialLayout) {
-                            MailContentDefaults.SectionSpacing - listItemSpacing
-                        } else 0.dp),
+                        Modifier.padding(bottom = MailContentDefaults.SectionSpacing - listItemSpacing),
                     ) {
                         LazyRow(
                             modifier = Modifier
@@ -586,28 +582,19 @@ fun HomeScreen(
                     ) { index, message ->
                         var animateReadState by remember(message.id) { mutableStateOf(false) }
                         val messageSelected = selectedIds.contains(message.id)
-                        val itemShape = if (materialLayout) {
-                            MailContentDefaults.animatedItemShape(index, messages.size, messageSelected)
-                        } else if (miuixLayout) {
-                            MaterialTheme.shapes.medium
-                        } else {
-                            MaterialTheme.shapes.large
-                        }
+                        val itemShape = MailContentDefaults.animatedItemShape(index, messages.size, messageSelected)
                         val swipeEnabled = swipeGesturesReady &&
                             !verticalPointerGesture &&
                             !inSelectionMode &&
                             (message.deliveryState == "REMOTE" || currentFolder == "DRAFTS")
-                        val animateArrival = remember(message.id) {
-                            revealedMessageIds.add(message.id)
-                        }
                         ProgressiveMailRow(
                             messageId = message.id,
-                            // M3 animates a whole incoming snapshot with stable lazy keys. Do not
+                            // All themes animate incoming snapshots with stable lazy keys. Do not
                             // combine it with zero-height, staggered rows: that repeatedly reflows
                             // existing messages and delays a large batch by its absolute index.
-                            animateArrival = animateArrival && !materialLayout,
+                            animateArrival = false,
                             staggerIndex = index.coerceAtMost(7),
-                            modifier = (if (materialLayout) groupedItemModifier() else Modifier.animateItem())
+                            modifier = groupedItemModifier()
                                 .bondStaggeredEntrance(entranceState, index = index + 3),
                         ) {
                             RepeatableSwipeMailRow(
@@ -647,6 +634,7 @@ fun HomeScreen(
                                     selectionMode = inSelectionMode,
                                     animateReadState = animateReadState,
                                     shape = itemShape,
+                                    showDivider = !materialLayout && index < messages.lastIndex && !messageSelected && !selectedIds.contains(messages[index + 1].id),
                                     onOpen = {
                                         animateReadState = true
                                         if (inSelectionMode) toggleSelection(message) else onOpenMessage(message)
@@ -1104,6 +1092,17 @@ internal fun ElasticRefreshContainer(
     indicatorTop: Dp = 0.dp,
     content: @Composable () -> Unit,
 ) {
+    if (LocalUiStyle.current == UiStyle.MIUIX && enabled) {
+        top.yukonga.miuix.kmp.basic.PullToRefresh(
+            isRefreshing = refreshing,
+            onRefresh = onRefresh,
+            modifier = modifier,
+            contentPadding = PaddingValues(top = indicatorTop),
+            refreshTexts = listOf(tr("pull_to_refresh_hint"), tr("release_to_refresh_hint"), tr("refreshing"), tr("refresh_complete")),
+            content = content,
+        )
+        return
+    }
     val density = LocalDensity.current
     val haptics = LocalHapticFeedback.current
     val motionEnabled = bondMotionEnabled()
@@ -1535,7 +1534,7 @@ private fun SearchContainerOverlay(
                         bottom = 18.dp,
                     ),
                     verticalArrangement = Arrangement.spacedBy(
-                        if (materialLayout) MailContentDefaults.ItemSpacing else if (miuixLayout) 12.dp else 13.dp,
+                        if (materialLayout) MailContentDefaults.ItemSpacing else 0.dp,
                     ),
                 ) {
                     item { Text(tr("search_filter_help"), style = MaterialTheme.typography.bodySmall) }
@@ -1545,7 +1544,7 @@ private fun SearchContainerOverlay(
                         key = { _, message -> message.id },
                     ) { index, message ->
                         MessageCard(
-                            modifier = if (materialLayout) groupedItemModifier() else Modifier,
+                            modifier = groupedItemModifier(),
                             message = message,
                             account = accountById[message.accountId],
                             contactAvatarText = contactAvatarByEmail[
@@ -1553,13 +1552,8 @@ private fun SearchContainerOverlay(
                             ],
                             density = settings.density,
                             monetBrandIcons = settings.monetBrandIcons,
-                            shape = if (materialLayout) {
-                                MailContentDefaults.animatedItemShape(index, results.size, selected = false)
-                            } else if (miuixLayout) {
-                                MaterialTheme.shapes.medium
-                            } else {
-                                MaterialTheme.shapes.large
-                            },
+                            shape = MailContentDefaults.animatedItemShape(index, results.size, selected = false),
+                            showDivider = !materialLayout && index < results.lastIndex,
                             onOpen = { onOpenMessage(message) },
                             onLongClick = {},
                             onStar = {},

@@ -226,7 +226,7 @@ fun ContactsScreen(
             modifier = listModifier,
             contentPadding = padding,
             verticalArrangement = Arrangement.spacedBy(
-                if (materialLayout) MailContentDefaults.ItemSpacing else if (miuixLayout) 12.dp else 13.dp,
+                if (materialLayout) MailContentDefaults.ItemSpacing else 0.dp,
             ),
         ) {
             if (frequentContacts.isNotEmpty()) item(key = "contacts-title") {
@@ -248,7 +248,7 @@ fun ContactsScreen(
                     contentType = { _, _ -> "saved-contact-card" },
                 ) { index, contact ->
                     ContactItem(
-                        modifier = (if (materialLayout) groupedItemModifier() else Modifier).bondStaggeredEntrance(
+                        modifier = groupedItemModifier().bondStaggeredEntrance(
                             entranceState,
                             index = index + 2,
                         ),
@@ -256,13 +256,8 @@ fun ContactsScreen(
                         email = contact.email,
                         customAvatarText = contact.avatarText,
                         settings = settings,
-                        shape = if (materialLayout) {
-                            MailContentDefaults.animatedItemShape(index, frequentContacts.size, selected = false)
-                        } else if (miuixLayout) {
-                            MaterialTheme.shapes.medium
-                        } else {
-                            MaterialTheme.shapes.large
-                        },
+                        shape = MailContentDefaults.animatedItemShape(index, frequentContacts.size, selected = false),
+                        showDivider = !materialLayout && index < frequentContacts.lastIndex,
                         onCompose = { address -> afterSearch { onCompose(address) } },
                         onEdit = {
                             afterSearch {
@@ -317,7 +312,7 @@ fun ContactsScreen(
                     contentType = { _, _ -> "contact-card" },
                 ) { index, contact ->
                     ContactItem(
-                        modifier = (if (materialLayout) groupedItemModifier() else Modifier).bondStaggeredEntrance(
+                        modifier = groupedItemModifier().bondStaggeredEntrance(
                             entranceState,
                             index = index + frequentContacts.size +
                                 if (frequentContacts.isEmpty()) 2 else 3,
@@ -326,13 +321,8 @@ fun ContactsScreen(
                         email = contact.senderAddress,
                         customAvatarText = null,
                         settings = settings,
-                        shape = if (materialLayout) {
-                            MailContentDefaults.animatedItemShape(index, filteredContacts.size, selected = false)
-                        } else if (miuixLayout) {
-                            MaterialTheme.shapes.medium
-                        } else {
-                            MaterialTheme.shapes.large
-                        },
+                        shape = MailContentDefaults.animatedItemShape(index, filteredContacts.size, selected = false),
+                        showDivider = !materialLayout && index < filteredContacts.lastIndex,
                         onCompose = { address -> afterSearch { onCompose(address) } },
                         onEdit = {
                             afterSearch {
@@ -630,18 +620,20 @@ internal fun ContactItem(
     shape: androidx.compose.ui.graphics.Shape,
     onCompose: (String) -> Unit,
     onEdit: (() -> Unit)? = null,
+    showDivider: Boolean = false,
 ) {
     GroupedListSurface(
         onClick = { onCompose(email) },
         modifier = modifier.fillMaxWidth(),
         shape = shape,
         containerColor = MaterialTheme.bondSurfaces.content,
+        showDivider = showDivider,
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 78.dp)
-                .padding(start = 14.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
+                .padding(horizontal = MailContentDefaults.RowHorizontalPadding, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             ContactAvatar(

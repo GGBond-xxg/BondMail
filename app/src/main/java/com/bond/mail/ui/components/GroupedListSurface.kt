@@ -16,6 +16,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.semantics.Role
@@ -44,21 +46,26 @@ internal fun GroupedListSurface(
     selected: Boolean = false,
     onLongClick: (() -> Unit)? = null,
     border: BorderStroke? = null,
+    showDivider: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val pressResetter = rememberBondPressResetter()
     key(pressResetter.epoch) {
         val motionEnabled = bondMotionEnabled()
-        val indication = if (LocalUiStyle.current == UiStyle.MIUIX) null else LocalIndication.current
+        val miuix = LocalUiStyle.current == UiStyle.MIUIX
+        val indication = if (miuix) top.yukonga.miuix.kmp.utils.MiuixIndication(
+            color = MaterialTheme.colorScheme.onSurface) else LocalIndication.current
         val interactionSource = rememberBondPressInteraction()
+        val dividerColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
         val pressed by interactionSource.collectIsPressedAsState()
         val pressedScale by rememberBondPressScale(
             interactionSource = interactionSource,
             pressedScale = 0.985f,
-            enabled = motionEnabled,
+            enabled = motionEnabled && !miuix,
         )
         val elevation by animateDpAsState(
             targetValue = when {
+                miuix -> 0.dp
                 selected -> 2.dp
                 pressed -> 1.5.dp
                 else -> 0.dp
@@ -99,6 +106,15 @@ internal fun GroupedListSurface(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(shape)
+                    .drawWithContent {
+                        drawContent()
+                        if (showDivider) {
+                            val inset = MailContentDefaults.RowHorizontalPadding.toPx()
+                            val stroke = 1.dp.toPx()
+                            drawLine(dividerColor, Offset(inset, size.height - stroke / 2),
+                                Offset(size.width - inset, size.height - stroke / 2), strokeWidth = stroke)
+                        }
+                    }
                     .then(clickableModifier),
             ) {
                 content()

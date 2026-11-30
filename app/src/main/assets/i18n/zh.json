@@ -156,6 +156,8 @@
   "search_contacts": "搜索联系人",
   "no_search_results": "没有匹配结果",
   "pull_to_refresh_hint": "下拉刷新",
+  "release_to_refresh_hint": "松开刷新",
+  "refresh_complete": "刷新完成",
   "account_deleted": "账户已删除",
   "minutes_short": "%s 分钟",
   "no_subject": "（无主题）",

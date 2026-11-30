@@ -1103,14 +1103,14 @@ internal fun MessageTranslationActions(translation: InlineMailTranslationState, 
         }
         // Zoom reset has its own trailing row; image loading stays at the lower leading edge.
         if (zoomResetAction != null) Row(
-            Modifier.fillMaxWidth().padding(end = (BottomDockDefaults.Height - 48.dp) / 2),
+            Modifier.fillMaxWidth().padding(end = (com.bond.mail.ui.theme.bottomDockHeight() - 48.dp) / 2),
             horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             zoomResetAction()
         }
         // Fixed slots, right to left: translate/cancel, copy code, restore original.
-        Row(Modifier.fillMaxWidth().padding(end = (BottomDockDefaults.Height - 48.dp) / 2), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(end = (com.bond.mail.ui.theme.bottomDockHeight() - 48.dp) / 2), verticalAlignment = Alignment.CenterVertically) {
             extraAction?.invoke()
             Spacer(Modifier.weight(1f))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -2290,13 +2290,13 @@ internal fun MailDocumentPlaceholder(
             )
             // Do not suggest a body height or paint a card before its HTML dimensions are known.
             // This area is continuous with the page; the actual document fades in over it.
-            if (showProgress && preview.isBlank() && LocalUiStyle.current == UiStyle.MATERIAL3) {
+            if (showProgress && preview.isBlank() && LocalUiStyle.current != UiStyle.LIQUID_GLASS) {
                 // Center within the remaining reading area, excluding the persistent action dock
                 // and system navigation inset. A fixed-height placeholder put this near the header.
                 Box(
                     Modifier.fillMaxWidth().weight(1f)
                         .navigationBarsPadding()
-                        .padding(bottom = BottomDockDefaults.Height + BottomDockDefaults.BottomSpacing),
+                        .padding(bottom = com.bond.mail.ui.theme.bottomDockHeight() + BottomDockDefaults.BottomSpacing),
                     contentAlignment = Alignment.Center,
                 ) {
                     MailDocumentProgressIndicator()

@@ -131,25 +131,29 @@ internal fun <T> GlassSettingDropdown(
             onSelectAt?.invoke(value, origin) ?: onSelect(value)
         }
     }
-    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
-            subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        }
-        BondPopupMenu(expanded, { expanded = false }, options.map { (value, label) ->
-            BondMenuEntry(label, { expanded = false; if (value != selected) pending = value to center }, selected = value == selected)
-        }) {
-            GlassButton({ expanded = true }, Modifier.widthIn(max = 180.dp).onGloballyPositioned { center = it.boundsInWindow().center }) {
-                Text(options.firstOrNull { it.first == selected }?.second.orEmpty(),
-                    modifier = Modifier.weight(1f, fill = false), maxLines = 1,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                    color = MaterialTheme.colorScheme.primary)
-                Icon(
-                    if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val selectorWidth = minOf(180.dp, maxWidth * 0.60f)
+        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.bodyLarge)
+                subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+            BondPopupMenu(expanded, { expanded = false }, options.map { (value, label) ->
+                BondMenuEntry(label, { expanded = false; if (value != selected) pending = value to center }, selected = value == selected)
+            }) {
+                GlassButton({ expanded = true }, Modifier.width(selectorWidth).onGloballyPositioned { center = it.boundsInWindow().center }) {
+                    Text(options.firstOrNull { it.first == selected }?.second.orEmpty(),
+                        modifier = Modifier.weight(1f), maxLines = 1,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Start,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        color = MaterialTheme.colorScheme.primary)
+                    Icon(
+                        if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
     }

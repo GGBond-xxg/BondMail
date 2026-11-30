@@ -1,6 +1,8 @@
 # 悬浮底部导航栏规范
 
-版本：1.4 · 2026-11-24
+版本：1.5 · 2026-12-01
+
+**MIUIX 新版覆盖项**：MIUIX 0.9.5-rc03 使用原生玻璃导航，54dp 高、仅图标、无可见文字、原生拖动与弹性选中块，右侧独立按钮同高；支持时透明模糊，否则实色回退。以下 52dp / 40dp / 44dp 参数与旧式按压透明度仅适用于 M3 和 Liquid Glass。外层宽度上限、底部留白、单一持久底栏规则仍共用。详见 [MIUIX 迁移规范](MIUIX_MIGRATION.md)。
 
 适用于 BondMail 的 Material 3、MIUIX、Liquid Glass，以及希望复用同样底部导航布局的 Android 项目。这是项目级规范，不是 Material / HyperOS / iOS 官方组件尺寸。按参考图二的视觉比例取整为 dp；截图没有提供原设备 dp，不能把截图像素直接作为 dp 使用。
 
@@ -8,13 +10,13 @@
 
 | 项目 | 标准值 | 说明 |
 |---|---:|---|
-| 导航胶囊可见高度 | 52dp | 不包含系统安全区、外部留白和阴影 |
-| 整组可见宽度上限 | 300dp | 导航 + 主题间距 + 52dp 动作按钮；整组水平居中 |
+| 导航胶囊可见高度 | M3 / Glass 52dp；MIUIX 默认 54dp | 不包含系统安全区、外部留白和阴影 |
+| 整组可见宽度上限 | 300dp | 导航 + 主题间距 + 同高动作按钮；整组水平居中 |
 | 外层布局宽度上限 | 324dp | 含左右各 12dp 留白；窄屏服从父级最大宽度 |
-| 右侧独立按钮 | 52 × 52dp | M3 为拼接半药丸，其他主题为圆形；顶底对齐 |
+| 右侧独立按钮 | 与导航同高、等宽 | M3 为拼接半药丸，其他主题为圆形；顶底对齐 |
 | 底部额外留白 | 20dp | 从系统导航栏安全区上边缘向上计算 |
 | 导航项点击高度 | 48dp | 视觉缩小不能缩小触摸区域 |
-| 选中椭圆高度 | 40dp | 三种样式共享，独立于点击高度 |
+| 选中椭圆高度 | 40dp | M3 / Glass 使用；MIUIX 由原生组件管理 |
 | 选中椭圆上下留白 | 各 6dp | `(52 - 40) / 2` |
 | 选中椭圆左右内缩 | 各 6dp | 相对于单个导航项宽度 |
 | 整组左右最小外边距 | 各 12dp | 受宽度上限约束时，居中后屏幕两侧留白会更大 |
@@ -26,17 +28,18 @@
 
 ```text
 bottomDistance = WindowInsets.navigationBars.bottom + 20dp
-rowHeight      = WindowInsets.navigationBars.bottom + 10dp + 52dp + 20dp
+height         = bottomDockHeight() // MIUIX 54dp，其余 52dp
+rowHeight      = WindowInsets.navigationBars.bottom + 10dp + height + 20dp
 visibleWidth   = min(300dp, availableWidth - 24dp)
 gap            = M3 ? 2dp : 10dp
-capsuleWidth   = visibleWidth - gap - 52dp
+capsuleWidth   = visibleWidth - gap - height
 ```
 
 手势导航、隐藏手势提示线、三键导航的系统 inset 可能不同。必须读取实时 inset，不能把截图里的底部像素距离写死，也不能在父级和底栏重复添加导航栏 padding。
 
 ## 2. 三种样式的边界
 
-三种样式共享宽度上限、高度、底部间距、按钮宽度和点击高度。间隙、轮廓、选中色、图标、阴影、玻璃光学、按压和切换动画由各自样式负责。
+三种样式共享宽度上限、底部间距和独立按钮的对齐规则。MIUIX 使用原生 54dp 高度，三种主题均为仅图标导航。间隙、轮廓、选中色、图标、阴影、玻璃光学、按压和切换动画由各自样式负责。
 
 ### M3 拼接药丸
 
@@ -45,13 +48,13 @@ capsuleWidth   = visibleWidth - gap - 52dp
 - 左侧任意导航项按下仅改变左侧连接圆角；右侧按钮按下仅改变右侧连接圆角。连接圆角以 140ms 从 4dp 到 8dp，松开/取消后以 260ms 恢复，使用 `FastOutSlowInEasing`。连续按压从当前值接续；同帧快速点击沿用钱踪的按下态回退处理，恢复过程仍为 260ms。
 - 关闭系统动效时两侧保持 4dp 静态轮廓；没有额外按压椭圆、ripple 或按压阴影。选中项保留 40dp 高度，以 300ms 平滑移动；关闭动效时立即定位。
 - 左右背景同为不透明 `surfaceContainer`，无额外色调高度或物理阴影；描边同为 `outlineVariant` 的 38% 透明度。选中项为 `primaryContainer` / `onPrimaryContainer`，未选中图标为 `onSurfaceVariant`，右侧图标为 `onSurface`。全部跟随当前 M3 莫奈/浅深色方案。
-- 尺寸和动效参数由 `BottomDockDefaults` 与 M3 专用 `M3SplitDockDefaults` 管理。以下旧式圆钮、10dp 间距与按压高亮描述仅适用于 MIUIX / Glass。
+- 尺寸和动效参数由 `BottomDockDefaults` 与 M3 专用 `M3SplitDockDefaults` 管理。以下旧式按压高亮描述仅适用于 Glass；MIUIX 使用原生组件动效。
 
 - 三种样式的主导航和邮件详情共用 `AppBottomDock`，尺寸只由 `BottomDockDefaults` 定义。`GlassMainDock` 和独立预览用的 `MessageActionDock` 只做转接，不再维护第二份布局。
-- Material 3 / MIUIX：胶囊横向内边距 6dp、导航项左右 4dp、40dp 选中底形。
+- Material 3：胶囊横向内边距 6dp、导航项左右 4dp、40dp 选中底形。MIUIX 内部选中块由原生 GlassNavigationBar 管理。
 - Liquid Glass：`LiquidBottomTabs` 保留同一个光学底层；选中透镜缩到 40dp，点击/图标采样层仍为 48dp。胶囊横向内边距仍为 4dp。
 - Glass 降级模式：使用同样的 52dp 高度和 20dp 底部留白；关闭特效不能改变布局尺寸。
-- MIUIX / Glass 圆形动作按钮随高度同步缩小直径，以保持正圆；导航继续占据剩余宽度。不增加文字标签，不更改页面内容密度。
+- MIUIX / Glass 圆形动作按钮随高度同步缩小直径，以保持正圆；导航继续占据剩余宽度。三种主题均不显示文字标签，保留无障碍描述。
 
 ## 3. Compose 接入
 

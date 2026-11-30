@@ -91,8 +91,10 @@ private fun GlassParameterSlider(label: String, value: Float, range: ClosedFloat
             Text(if (percent) "${(value * 100).toInt()}%" else String.format(Locale.ROOT, "%.1f dp", value),
                 color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
         }
-        Slider(value, onValueChange, Modifier.fillMaxWidth().semantics { contentDescription = label },
-            valueRange = range, onValueChangeFinished = onFinished,
+        val sliderState = remember(range) { SliderState(value, trackRange = range) }
+        sliderState.value = value
+        Slider(sliderState, onValueChange, Modifier.fillMaxWidth().semantics { contentDescription = label },
+            onValueChangeFinished = onFinished,
             thumb = { Box(Modifier.size(40.dp, 28.dp).glassSurface()) },
             track = { state ->
                 Box(Modifier.fillMaxWidth().height(6.dp).drawBehind {

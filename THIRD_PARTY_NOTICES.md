@@ -91,7 +91,7 @@ SOFTWARE.
 
 ## MaterialKolor
 
-BondMail uses `com.materialkolor:material-kolor` to generate a complete Material 3
+BondMail uses `com.materialkolor:material-kolor-material3:6.1.0` to generate a complete Material 3
 tonal color scheme from the user-selected theme seed.
 
 MaterialKolor is distributed under the MIT License. Its Material Color Utilities
@@ -101,8 +101,11 @@ Apache License 2.0 text is also included at `licenses/Apache-2.0.txt`.
 
 ## MIUIX
 
-BondMail uses `top.yukonga.miuix.kmp:miuix` for the optional MIUIX interface
-theme and native MIUIX controls.
+BondMail uses the `miuix-ui-android`, `miuix-preference-android`, `miuix-icons-symbol-android` and
+`miuix-glass-android` modules from `top.yukonga.miuix.kmp`, version
+`0.9.5-rc03` (source commit `9620ddbad3d8d23e25eb3bfc314545ba7bad595e`),
+for the optional MIUIX interface theme, native controls and glass navigation.
+The modules include their transitive core, squircle, material, blur and symbol-icon dependencies.
 
 MIUIX is distributed under the Apache License, Version 2.0. The full license
 text is included at `licenses/Apache-2.0.txt`.

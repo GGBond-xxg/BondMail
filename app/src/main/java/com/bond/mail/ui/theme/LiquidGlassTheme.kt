@@ -94,8 +94,8 @@ val LocalGlassBackdrop = staticCompositionLocalOf<Backdrop?> { null }
 internal val LocalGlassWindowBackdrop = staticCompositionLocalOf<Backdrop?> { null }
 
 @Composable
-private fun glassEffectsAllowed(): Boolean {
-    if (LocalUiStyle.current != UiStyle.LIQUID_GLASS || Build.VERSION.SDK_INT < 33) return false
+internal fun glassEffectsAllowed(requiredStyle: UiStyle = UiStyle.LIQUID_GLASS): Boolean {
+    if (LocalUiStyle.current != requiredStyle || Build.VERSION.SDK_INT < 33) return false
     val context = LocalContext.current
     val power = remember(context) { context.getSystemService(PowerManager::class.java) }
     fun constrained() = power.isPowerSaveMode ||

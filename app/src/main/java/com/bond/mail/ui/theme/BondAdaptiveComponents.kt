@@ -81,10 +81,11 @@ import top.yukonga.miuix.kmp.basic.SmallTopAppBar as MiuixSmallTopAppBar
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
 import top.yukonga.miuix.kmp.basic.TextButton as MiuixTextButton
 import top.yukonga.miuix.kmp.basic.TextField as MiuixTextField
-import top.yukonga.miuix.kmp.extra.SuperDialog as MiuixSuperDialog
+import top.yukonga.miuix.kmp.window.WindowDialog as MiuixWindowDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.utils.SmoothRoundedCornerShape
-import top.yukonga.miuix.kmp.utils.pressSink
+import androidx.compose.foundation.shape.RoundedCornerShape
+import top.yukonga.miuix.kmp.utils.SinkFeedback
+import androidx.compose.foundation.indication
 import kotlinx.coroutines.delay
 
 /** Shared secondary-screen top bar that follows the selected UI system. */
@@ -170,17 +171,6 @@ fun BondPopupMenu(
 ) {
     var anchorHeight by remember { mutableStateOf(0) }
     val uiStyle = LocalUiStyle.current
-    var miuixPopupMounted by remember { mutableStateOf(false) }
-    LaunchedEffect(expanded, uiStyle) {
-        if (uiStyle != UiStyle.MIUIX) {
-            miuixPopupMounted = false
-        } else if (expanded) {
-            miuixPopupMounted = true
-        } else if (miuixPopupMounted) {
-            delay(150L)
-            miuixPopupMounted = false
-        }
-    }
     Box(modifier = modifier.onSizeChanged { anchorHeight = it.height }) {
         anchor()
         when (uiStyle) {
@@ -210,90 +200,40 @@ fun BondPopupMenu(
                 }
             }
 
-            UiStyle.MIUIX -> if (miuixPopupMounted) {
-                val shape = remember { SmoothRoundedCornerShape(16.dp) }
-                val haptics = LocalHapticFeedback.current
-                Popup(
-                    alignment = Alignment.TopEnd,
-                    offset = IntOffset(0, anchorHeight),
-                    onDismissRequest = onDismissRequest,
-                    properties = PopupProperties(focusable = true),
-                ) {
-                    AnimatedVisibility(
-                        visible = expanded,
-                        enter = fadeIn(tween(190)) + scaleIn(
-                            initialScale = 0.9f,
-                            transformOrigin = TransformOrigin(0.92f, 0f),
-                            animationSpec = tween(220),
-                        ),
-                        exit = fadeOut(tween(120)) + scaleOut(
-                            targetScale = 0.94f,
-                            transformOrigin = TransformOrigin(0.92f, 0f),
-                            animationSpec = tween(150),
-                        ),
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .padding(horizontal = 12.dp)
-                                .widthIn(min = 190.dp, max = 300.dp)
-                                .shadow(11.dp, shape)
-                                .clip(shape)
-                                .background(MiuixTheme.colorScheme.surfaceContainer)
-                                .padding(vertical = 8.dp),
-                        ) {
-                        entries.forEach { entry ->
-                            val interaction = remember(entry) { MutableInteractionSource() }
-                            val contentColor = when {
-                                entry.destructive -> MaterialTheme.colorScheme.error
-                                entry.selected -> MiuixTheme.colorScheme.primary
-                                else -> MiuixTheme.colorScheme.onSurface
-                            }
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .pressSink(interaction)
-                                    .clickable(
-                                        interactionSource = interaction,
-                                        indication = null,
-                                        onClick = {
-                                            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                                            entry.onClick()
-                                        },
-                                    )
-                                    .padding(horizontal = 18.dp, vertical = 13.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                entry.leadingContent?.invoke() ?: entry.icon?.let { icon ->
-                                    androidx.compose.material3.Icon(
-                                        imageVector = icon,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(22.dp),
-                                        tint = contentColor,
-                                    )
-                                }
-                                if (entry.leadingContent != null || entry.icon != null) {
-                                    Spacer(Modifier.size(12.dp))
-                                }
-                                MiuixText(
-                                    text = entry.text,
-                                    modifier = Modifier.weight(1f),
-                                    color = contentColor,
-                                    fontSize = MiuixTheme.textStyles.body1.fontSize,
-                                    fontWeight = if (entry.selected) FontWeight.SemiBold else FontWeight.Normal,
-                                )
-                                if (entry.selected) {
-                                    androidx.compose.material3.Icon(
-                                        imageVector = androidx.compose.material.icons.Icons.Default.Check,
-                                        contentDescription = null,
-                                        modifier = Modifier.padding(start = 12.dp).size(20.dp),
-                                        tint = contentColor,
-                                    )
-                                }
-                            }
-                        }
+            UiStyle.MIUIX -> top.yukonga.miuix.kmp.window.WindowListPopup(
+                show = expanded,
+                onDismissRequest = onDismissRequest,
+                alignment = top.yukonga.miuix.kmp.basic.PopupPositionProvider.Align.End,
+            ) {
+                top.yukonga.miuix.kmp.basic.ListPopupColumn {
+                    entries.forEachIndexed { index, entry ->
+                        val foreground = if (entry.destructive) MiuixTheme.colorScheme.error
+                            else MiuixTheme.colorScheme.onSurfaceContainer
+                        top.yukonga.miuix.kmp.basic.DropdownImpl(
+                            item = top.yukonga.miuix.kmp.basic.DropdownItem(
+                                text = entry.text,
+                                selected = entry.selected,
+                                icon = if (entry.icon != null || entry.leadingContent != null) ({ iconModifier ->
+                                    Box(iconModifier) {
+                                        entry.leadingContent?.invoke() ?: entry.icon?.let {
+                                            androidx.compose.material3.Icon(it, null, tint = foreground)
+                                        }
+                                    }
+                                }) else null,
+                            ),
+                            optionSize = entries.size,
+                            index = index,
+                            isSelected = entry.selected,
+                            dropdownColors = top.yukonga.miuix.kmp.basic.DropdownDefaults.dropdownColors(
+                                contentColor = foreground,
+                            ),
+                            onSelectedIndexChange = {
+                                onDismissRequest()
+                                entry.onClick()
+                            },
+                        )
                     }
                 }
-            }
             }
         }
     }
@@ -488,7 +428,7 @@ fun BondTextField(
             visualTransformation = visualTransformation,
             leadingIcon = leadingIcon,
             trailingIcon = trailingIcon,
-            shape = top.yukonga.miuix.kmp.utils.SmoothRoundedCornerShape(cornerRadius),
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(cornerRadius),
         )
 
         UiStyle.MIUIX -> {
@@ -501,9 +441,10 @@ fun BondTextField(
                 onValueChange = onValueChange,
                 modifier = normalizedFieldModifier(fieldModifier),
                 insideMargin = DpSize(16.dp, if (singleLine) 14.dp else 16.dp),
-                backgroundColor = MiuixTheme.colorScheme.secondaryContainer,
                 cornerRadius = cornerRadius,
                 label = if (value.isEmpty() && placeholder != null) placeholder else label,
+                colors = top.yukonga.miuix.kmp.basic.TextFieldDefaults.textFieldColors(
+                backgroundColor = MiuixTheme.colorScheme.secondaryContainer,
                 labelColor = if (isError) {
                     MaterialTheme.colorScheme.error
                 } else {
@@ -514,6 +455,7 @@ fun BondTextField(
                 } else {
                     MiuixTheme.colorScheme.primary
                 },
+                ),
                 enabled = enabled,
                 readOnly = readOnly,
                 keyboardOptions = keyboardOptions,
@@ -576,38 +518,16 @@ fun BondSearchField(
             ),
         )
 
-        UiStyle.MIUIX -> BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
+        UiStyle.MIUIX -> top.yukonga.miuix.kmp.basic.InputField(
+            query = value,
+            onQueryChange = onValueChange,
+            onSearch = {},
+            expanded = true,
+            onExpandedChange = {},
             modifier = modifier,
-            singleLine = true,
-            textStyle = MiuixTheme.textStyles.body1.copy(
-                color = MiuixTheme.colorScheme.onSurface,
-            ),
-            cursorBrush = SolidColor(MiuixTheme.colorScheme.primary),
-            decorationBox = { input ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    leadingIcon?.invoke()
-                    if (leadingIcon != null) Spacer(Modifier.size(10.dp))
-                    Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                        if (value.isEmpty()) {
-                            MiuixText(
-                                text = placeholder,
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                style = MiuixTheme.textStyles.body1,
-                            )
-                        }
-                        input()
-                    }
-                    if (trailingIcon != null) Spacer(Modifier.size(10.dp))
-                    trailingIcon?.invoke()
-                }
-            },
+            label = placeholder,
+            leadingIcon = leadingIcon,
+            trailingIcon = trailingIcon,
         )
     }
 }
@@ -662,15 +582,13 @@ fun BondAlertDialog(
 
         UiStyle.MIUIX -> {
             val show = remember { mutableStateOf(true) }
-            // SuperDialog is the MIUIX-native surface/animation. Explicitly turn its popup state
-            // off on disposal as well as on outside dismissal so a caller-owned Boolean can never
-            // leave an orphaned, non-interactive popup in MiuixPopupHost.
+            // WindowDialog owns the native dialog window; keep dismissal tied to the caller.
             DisposableEffect(show) {
                 onDispose { show.value = false }
             }
             val jsonStrings = LocalJsonStrings.current
-            MiuixSuperDialog(
-                show = show,
+            MiuixWindowDialog(
+                show = show.value,
                 onDismissRequest = {
                     show.value = false
                     onDismissRequest()

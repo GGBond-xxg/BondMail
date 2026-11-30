@@ -1,29 +1,36 @@
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
     id("com.google.devtools.ksp")
     id("com.google.gms.google-services")
 }
 
 // Ship the canonical notices verbatim, including upstream warranty/liability terms.
-val prepareLicenseAssets by tasks.registering(Sync::class) {
-    into(layout.buildDirectory.dir("generated/licenseAssets/licenses"))
-    from(rootProject.file("licenses"))
-    from(rootProject.file("THIRD_PARTY_NOTICES.md"))
-    from(rootProject.file("LICENSE")) { rename { "BondMail-MIT.txt" } }
+abstract class PrepareLicenseAssets : Sync() {
+    @get:org.gradle.api.tasks.OutputDirectory
+    abstract val outputDirectory: org.gradle.api.file.DirectoryProperty
+    init { into(outputDirectory) }
+}
+
+val prepareLicenseAssets by tasks.registering(PrepareLicenseAssets::class) {
+    outputDirectory.set(layout.buildDirectory.dir("generated/licenseAssets"))
+    into("licenses") {
+        from(rootProject.file("licenses"))
+        from(rootProject.file("THIRD_PARTY_NOTICES.md"))
+        from(rootProject.file("LICENSE")) { rename { "BondMail-MIT.txt" } }
+    }
 }
 
 android {
     namespace = "com.bond.mail"
-    compileSdk = 36
+    compileSdk { version = release(37) { minorApiLevel = 2 } }
 
     defaultConfig {
         applicationId = "com.bond.mail"
         minSdk = 26
         targetSdk = 36
-        versionCode = 222
-        versionName = "1.6.4.2"
+        versionCode = 223
+        versionName = "1.6.4.3"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
     }
@@ -33,7 +40,6 @@ android {
         buildConfig = true
     }
 
-    sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/licenseAssets"))
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -41,10 +47,6 @@ android {
         isCoreLibraryDesugaringEnabled = true
     }
 
-    kotlinOptions {
-        jvmTarget = "17"
-        freeCompilerArgs += listOf("-Xjvm-default=all")
-    }
 
 
     buildTypes {
@@ -94,17 +96,26 @@ android {
     }
 }
 
-tasks.named("preBuild").configure { dependsOn(prepareLicenseAssets) }
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+        jvmDefault.set(org.jetbrains.kotlin.gradle.dsl.JvmDefaultMode.NO_COMPATIBILITY)
+    }
+}
+
+androidComponents.onVariants { variant ->
+    variant.sources.assets?.addGeneratedSourceDirectory(prepareLicenseAssets) { it.outputDirectory }
+}
 
 
 dependencies {
-    val composeBom = platform("androidx.compose:compose-bom:2025.06.01")
+    val composeBom = platform("androidx.compose:compose-bom:2026.11.01")
     implementation(composeBom)
     androidTestImplementation(composeBom)
 
     implementation("androidx.core:core-ktx:1.16.0")
     implementation("androidx.core:core-splashscreen:1.0.1")
-    implementation("androidx.activity:activity-compose:1.10.1")
+    implementation("androidx.activity:activity-compose:1.13.0")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.9.1")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.1")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.9.1")
@@ -115,10 +126,12 @@ dependencies {
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
-    implementation("com.materialkolor:material-kolor:3.0.1")
-    // 0.4.7 is the stable MIUIX line built against Compose 1.8.x / Kotlin 2.1.x,
-    // matching this app's current toolchain. Keep MIUIX calls inside ui/theme adapters.
-    implementation("top.yukonga.miuix.kmp:miuix:0.4.7")
+    implementation("com.materialkolor:material-kolor-material3:6.1.0")
+    // Keep MIUIX APIs inside the theme adapters; use native Android artifacts.
+    implementation("top.yukonga.miuix.kmp:miuix-ui-android:0.9.5-rc03")
+    implementation("top.yukonga.miuix.kmp:miuix-glass-android:0.9.5-rc03")
+    implementation("top.yukonga.miuix.kmp:miuix-icons-symbol-android:0.9.5-rc03")
+    implementation("top.yukonga.miuix.kmp:miuix-preference-android:0.9.5-rc03")
     debugImplementation("androidx.compose.ui:ui-tooling")
 
     val roomVersion = "2.8.4"

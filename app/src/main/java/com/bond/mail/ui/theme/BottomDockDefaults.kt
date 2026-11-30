@@ -28,10 +28,17 @@ internal object BottomDockDefaults {
     val OuterPadding = PaddingValues(start = 12.dp, top = 10.dp, end = 12.dp, bottom = BottomSpacing)
 }
 
+/** Preserve the native MIUIX capsule height; every theme uses icon-only navigation. */
+@androidx.compose.runtime.Composable
+internal fun bottomDockHeight(): Dp = if (LocalUiStyle.current == com.bond.mail.data.settings.UiStyle.MIUIX) {
+    54.dp
+} else BottomDockDefaults.Height
+
 /** Apply to a bottom-centered Box/Row; its end-aligned action shares the dock button's axis. */
+@androidx.compose.runtime.Composable
 internal fun Modifier.bottomDockAuxiliaryBounds(bottom: Dp): Modifier =
     widthIn(max = BottomDockDefaults.MaxWidth).fillMaxWidth().navigationBarsPadding()
-        .padding(start = 12.dp, end = BottomDockDefaults.AuxiliaryEndPadding, bottom = bottom)
+        .padding(start = 12.dp, end = 12.dp + (bottomDockHeight() - BottomDockDefaults.AuxiliarySize) / 2, bottom = bottom)
 
 /** Repositions without remeasurement, while notifying coordinate-dependent glass consumers. */
 internal fun Modifier.bottomDockOffset(verticalOffset: Dp): Modifier =

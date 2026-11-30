@@ -1,5 +1,6 @@
 package com.bond.mail.ui.components
 
+import top.yukonga.miuix.kmp.squircle.addSquircleRect
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -24,6 +25,8 @@ internal object MailContentDefaults {
     val ItemSpacing = 3.dp
     val SectionSpacing = 12.dp
     val HorizontalInset = 10.dp
+    // One symmetric content gutter for all themes, densities and search results.
+    val RowHorizontalPadding = 16.dp
 
     data class ItemCorners(
         val topStart: Dp,
@@ -79,6 +82,9 @@ internal object MailContentDefaults {
         val topEnd by animateDpAsState(target.topEnd, spec, label = "group-top-end")
         val bottomStart by animateDpAsState(target.bottomStart, spec, label = "group-bottom-start")
         val bottomEnd by animateDpAsState(target.bottomEnd, spec, label = "group-bottom-end")
+        if (com.bond.mail.ui.theme.LocalUiStyle.current == com.bond.mail.data.settings.UiStyle.MIUIX) {
+            return MiuixGroupShape(topStart, topEnd, bottomStart, bottomEnd)
+        }
         return RoundedCornerShape(
             topStart = topStart,
             topEnd = topEnd,
@@ -99,4 +105,20 @@ internal fun LazyItemScope.groupedItemModifier(): Modifier {
         placementSpec = if (enabled) tween(280, easing = BondMotionEasing.Standard) else null,
         fadeOutSpec = if (enabled) tween(120) else null,
     )
+}
+
+/** Uses the library's continuous corner path while preserving square edges within each group. */
+private data class MiuixGroupShape(val topStart: Dp, val topEnd: Dp, val bottomStart: Dp, val bottomEnd: Dp) : Shape {
+    override fun createOutline(size: androidx.compose.ui.geometry.Size,
+        layoutDirection: androidx.compose.ui.unit.LayoutDirection, density: androidx.compose.ui.unit.Density): androidx.compose.ui.graphics.Outline {
+        val rtl = layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl
+        return androidx.compose.ui.graphics.Outline.Generic(androidx.compose.ui.graphics.Path().apply {
+            with(density) {
+                addSquircleRect(size.width, size.height,
+                    (if (rtl) topEnd else topStart).toPx(), (if (rtl) topStart else topEnd).toPx(),
+                    (if (rtl) bottomStart else bottomEnd).toPx(), (if (rtl) bottomEnd else bottomStart).toPx(),
+                    squircleEnabled = android.os.Build.VERSION.SDK_INT >= 33)
+            }
+        })
+    }
 }

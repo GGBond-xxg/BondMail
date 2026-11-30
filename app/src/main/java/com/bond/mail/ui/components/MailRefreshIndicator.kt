@@ -59,7 +59,9 @@ internal fun MailRefreshIndicator(refreshing: Boolean, pullProgress: Float) {
 internal fun MailDocumentProgressIndicator(modifier: Modifier = Modifier) {
     val description = tr("loading")
     val indicator = modifier.size(40.dp).semantics { contentDescription = description }
-    if (bondMotionEnabled()) {
+    if (com.bond.mail.ui.theme.LocalUiStyle.current == com.bond.mail.data.settings.UiStyle.MIUIX) {
+        com.bond.mail.ui.theme.BondCircularProgressIndicator(modifier = indicator)
+    } else if (bondMotionEnabled()) {
         CircularWavyProgressIndicator(modifier = indicator)
     } else {
         CircularWavyProgressIndicator(

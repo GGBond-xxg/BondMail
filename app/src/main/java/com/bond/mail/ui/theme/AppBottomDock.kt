@@ -73,6 +73,7 @@ internal fun AppBottomDock(
 ) {
     val glass = LocalUiStyle.current == UiStyle.LIQUID_GLASS
     val material = LocalUiStyle.current == UiStyle.MATERIAL3
+    val miuix = LocalUiStyle.current == UiStyle.MIUIX
     val motion = bondMotionEnabled()
     val animatedProgress by animateFloatAsState(if (readerMode) 1f else 0f,
         tween(if (motion) 260 else 0), label = "dock-mode-progress")
@@ -80,16 +81,17 @@ internal fun AppBottomDock(
     val interactionReady = if (readerMode) progress >= .999f else progress <= .001f
     val labels = if (readerMode) listOf(tr("reply"), tr("forward"), tr("share"))
         else listOf(tr("mail"), tr("contacts"), tr("settings"))
-    val readerIcons = listOf(Icons.AutoMirrored.Filled.Reply, Icons.AutoMirrored.Filled.Forward, Icons.Default.Share)
+    val readerIcons = if (miuix) MiuixDockIcons.Reader else listOf(Icons.AutoMirrored.Filled.Reply, Icons.AutoMirrored.Filled.Forward, Icons.Default.Share)
     val mainIcons = if (glass) listOf(GlassIcons.Mail, GlassIcons.People, GlassIcons.Settings)
-        else listOf(Icons.Default.Email, Icons.Default.Contacts, Icons.Default.Settings)
+        else if (miuix) MiuixDockIcons.Main else listOf(Icons.Default.Email, Icons.Default.Contacts, Icons.Default.Settings)
     val actions = if (readerMode) listOf(readerActions?.reply, readerActions?.forward, readerActions?.share)
         else List(3) { index -> { onSelectTab(index) } }
     val selection by rememberUpdatedState(selectedTab)
     val onSelection by rememberUpdatedState(onSelectTab)
     val indicatorAlpha = 1f - progress
     val trailingLabel = tr(if (readerMode) "delete" else "compose_mail")
-    val mainTrailingIcon = if (glass) GlassIcons.Compose else Icons.Default.Create
+    val mainTrailingIcon = if (glass) GlassIcons.Compose else if (miuix) MiuixDockIcons.Compose else Icons.Default.Create
+    val deleteIcon = if (miuix) MiuixDockIcons.Delete else Icons.Default.Delete
     val palette = MaterialTheme.colorScheme
     val actionColor = lerp(palette.primary, palette.error, progress)
     val actionForeground = lerp(palette.onPrimary, if (glass) palette.error else palette.onError, progress)
@@ -111,10 +113,14 @@ internal fun AppBottomDock(
                 onTrailingClick = { if (readerMode) readerActions?.delete?.invoke() else onCompose() },
                 motion = motion,
                 tabIcon = { index, tint -> DockIcon(mainIcons[index], readerIcons[index], progress, labels[index], tint) },
-                trailingIcon = { tint -> DockIcon(mainTrailingIcon, Icons.Default.Delete, progress, trailingLabel, tint) },
+                trailingIcon = { tint -> DockIcon(mainTrailingIcon, deleteIcon, progress, trailingLabel, tint) },
             )
         } else {
-            if (glass && LocalGlassEffects.current) {
+            if (miuix) {
+                MiuixDockNavigation(selectedTab, labels, indicatorAlpha, interactionReady, actions) { index, tint ->
+                    DockIcon(mainIcons[index], readerIcons[index], progress, labels[index], tint)
+                }
+            } else if (glass && LocalGlassEffects.current) {
                 LiquidBottomTabs(
                     { selection }, { onSelection(it) }, glassBackdrop(), 3, Modifier.weight(1f),
                     selectionEnabled = !readerMode,
@@ -136,7 +142,7 @@ internal fun AppBottomDock(
                 Surface(
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(50),
-                    color = MaterialTheme.bondSurfaces.dock.copy(alpha = 0.94f),
+                    color = MaterialTheme.bondSurfaces.dock.copy(alpha = if (LocalUiStyle.current == UiStyle.MIUIX) 1f else 0.94f),
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.38f)),
                     tonalElevation = 0.dp, shadowElevation = 0.dp,
                 ) {
@@ -191,7 +197,16 @@ internal fun AppBottomDock(
                 }
             }
             // The circle is also one persistent surface; only its role, palette and glyph change.
-            FloatingCircleAction(
+            if (miuix) {
+                MiuixDockAction(
+                    onClick = { if (interactionReady) {
+                        if (readerMode) readerActions?.delete?.invoke() else onCompose()
+                    } },
+                    modifier = Modifier.size(bottomDockHeight()).semantics {
+                        if (!interactionReady || (readerMode && readerActions == null)) disabled()
+                    }, fill = actionColor, foreground = actionForeground,
+                ) { DockIcon(mainTrailingIcon, deleteIcon, progress, trailingLabel, actionForeground) }
+            } else FloatingCircleAction(
                 onClick = { if (interactionReady) {
                     if (readerMode) readerActions?.delete?.invoke() else onCompose()
                 } },
@@ -202,7 +217,7 @@ internal fun AppBottomDock(
                 contentColor = actionForeground,
                 glassPrimaryFraction = 1f - progress,
             ) {
-                DockIcon(mainTrailingIcon, Icons.Default.Delete, progress, trailingLabel, actionForeground)
+                DockIcon(mainTrailingIcon, deleteIcon, progress, trailingLabel, actionForeground)
             }
         }
     }

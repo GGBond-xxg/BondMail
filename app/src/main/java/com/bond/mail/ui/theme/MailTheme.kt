@@ -24,7 +24,8 @@ import com.bond.mail.data.settings.AppSettings
 import com.bond.mail.data.settings.ThemeMode
 import com.bond.mail.data.settings.UiStyle
 import com.materialkolor.PaletteStyle
-import com.materialkolor.dynamicColorScheme
+import com.materialkolor.material3.dynamicColorScheme
+import com.materialkolor.dynamiccolor.ColorSpec
 
 private val LightColors = lightColorScheme(
     primary = Color(0xFFFF6B9D),
@@ -108,12 +109,9 @@ private fun buildSurfacePalette(colors: ColorScheme, style: UiStyle): BondMailSu
         )
     }
     if (style == UiStyle.MIUIX) {
-        // MIUIX places cards on its background canvas. The previous Material-oriented mapping
-        // inverted those roles (black message cards on a raised page), which made Mail/Contacts
-        // look unrelated to Settings even though all three were under the same MIUIX theme.
-        // Native MIUIX Card uses the theme surface rather than a Material container token.
-        // Keeping the page on background and cards on surface reproduces the visible separation
-        // used by KernelSU in both light and dark mode.
+        // The native 0.9.5 Scaffold uses surface, while Card uses surfaceContainer.
+        // The Material bridge maps these to background/surface respectively, so all pages
+        // share the same native canvas and grouped-card hierarchy.
         val content = colors.surface
         return BondMailSurfacePalette(
             page = colors.background,
@@ -165,6 +163,7 @@ fun BondMailTheme(settings: AppSettings, content: @Composable () -> Unit) {
             seedColor = seedColor,
             isDark = false,
             style = PaletteStyle.TonalSpot,
+            specVersion = ColorSpec.SpecVersion.SPEC_2021, // Preserve existing custom M3 palettes.
         )
     }
     val customDarkColors = remember(seedColor) {
@@ -172,6 +171,7 @@ fun BondMailTheme(settings: AppSettings, content: @Composable () -> Unit) {
             seedColor = seedColor,
             isDark = true,
             style = PaletteStyle.TonalSpot,
+            specVersion = ColorSpec.SpecVersion.SPEC_2021, // Preserve existing custom M3 palettes.
         )
     }
     val wallpaperLightColors = remember(context) {

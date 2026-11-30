@@ -5,6 +5,7 @@ import android.os.Build
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.nativePaint
 import androidx.compose.ui.graphics.PaintingStyle
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawOutline
@@ -152,7 +153,7 @@ internal class HighlightNode(
         paint.strokeWidth =
             ceil(highlight.width.toPx().fastCoerceAtMost(size.minDimension / 2f)) * 2f
         val blurRadius = highlight.blurRadius.toPx()
-        paint.asFrameworkPaint().maskFilter =
+        paint.nativePaint.maskFilter =
             if (blurRadius > 0f) {
                 BlurMaskFilter(blurRadius, BlurMaskFilter.Blur.NORMAL)
             } else {

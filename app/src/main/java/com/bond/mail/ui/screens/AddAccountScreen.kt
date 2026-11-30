@@ -42,7 +42,7 @@ import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
+import com.bond.mail.ui.theme.BondCircularProgressIndicator as CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import com.bond.mail.ui.theme.BondIcon as Icon
@@ -96,7 +96,6 @@ import com.bond.mail.ui.theme.BondTextField
 import com.bond.mail.ui.theme.BondTopAppBar
 import com.bond.mail.ui.theme.LocalUiStyle
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.utils.SmoothRoundedCornerShape
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -793,7 +792,7 @@ private fun MailboxAddressField(
 
     Surface(
         modifier = modifier.height(64.dp),
-        shape = SmoothRoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(18.dp),
         color = if (uiStyle == UiStyle.MIUIX) {
             MiuixTheme.colorScheme.secondaryContainer
         } else {

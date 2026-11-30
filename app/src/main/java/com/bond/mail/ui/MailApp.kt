@@ -69,7 +69,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Report
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.CircularProgressIndicator
+import com.bond.mail.ui.theme.BondCircularProgressIndicator as CircularProgressIndicator
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.HorizontalDivider
 import com.bond.mail.ui.theme.BondIcon as Icon
@@ -135,6 +135,10 @@ import com.bond.mail.ui.theme.LocalUiStyle
 import com.bond.mail.data.settings.UiStyle
 import com.bond.mail.ui.theme.LocalGlassEffects
 import com.bond.mail.ui.theme.glassSurface
+import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
+import androidx.compose.foundation.background
+import com.bond.mail.ui.theme.glassEffectsAllowed
+import com.bond.mail.ui.theme.LocalMiuixBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import androidx.navigation.compose.NavHost
@@ -340,6 +344,8 @@ fun MailApp(
     var mainChromeVisible by remember { mutableStateOf(true) }
     val appDock = remember { AppDockState() }
     val appDockBackdrop = rememberLayerBackdrop()
+    val miuixDockEffects = glassEffectsAllowed(UiStyle.MIUIX)
+    val miuixDockBackdrop = if (miuixDockEffects) top.yukonga.miuix.kmp.blur.rememberLayerBackdrop() else null
     val dockGlassEnabled = LocalGlassEffects.current
     // A destination change is asynchronous from the click callback. Keep one synchronous gate
     // across every forward-navigation entry point so repeated taps cannot enqueue duplicate back
@@ -947,7 +953,10 @@ fun MailApp(
                 // from a reader must reveal current Room/refresh state rather than an old bitmap.
                 // Record page content only. The common dock is a sibling, never part of its
                 // own backdrop, and does not enter/exit with the reader's sheet transform.
-                Box(Modifier.fillMaxSize().then(if (dockGlassEnabled) Modifier.layerBackdrop(appDockBackdrop) else Modifier)) {
+                Box(Modifier.fillMaxSize()
+                    .then(if (miuixDockBackdrop != null) Modifier.miuixLayerBackdrop(miuixDockBackdrop) else Modifier)
+                    .then(if (dockGlassEnabled) Modifier.layerBackdrop(appDockBackdrop) else Modifier)
+                    .background(MaterialTheme.bondSurfaces.page)) {
                 MailboxLayer()
                 NavHost(
                     navController = nav,
@@ -1333,6 +1342,7 @@ fun MailApp(
                 )
                 androidx.compose.runtime.CompositionLocalProvider(
                     LocalGlassBackdrop provides appDockBackdrop.takeIf { dockGlassEnabled },
+                    LocalMiuixBackdrop provides miuixDockBackdrop.takeIf { miuixDockEffects },
                 ) {
                     AppBottomDock(
                         selectedTab = selectedMainTab,

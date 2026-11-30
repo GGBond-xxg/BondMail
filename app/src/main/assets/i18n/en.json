@@ -156,6 +156,8 @@
   "search_contacts": "Search Contacts",
   "no_search_results": "No matching results",
   "pull_to_refresh_hint": "Pull down to refresh",
+  "release_to_refresh_hint": "Release to refresh",
+  "refresh_complete": "Refresh complete",
   "account_deleted": "Account removed",
   "minutes_short": "%s min",
   "no_subject": "(No subject)",

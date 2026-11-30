@@ -20,6 +20,10 @@ import com.bond.mail.data.settings.UiStyle
 /** Dialog content stays readable while the floating container follows the current theme. */
 @Composable
 internal fun BondServiceSurface(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    if (LocalUiStyle.current == UiStyle.MIUIX) {
+        top.yukonga.miuix.kmp.basic.Card(modifier = modifier, insideMargin = PaddingValues(0.dp)) { content() }
+        return
+    }
     val glass = LocalUiStyle.current == UiStyle.LIQUID_GLASS
     val shape = MaterialTheme.shapes.extraLarge
     Surface(modifier.glassSurface(LocalGlassWindowBackdrop.current, shape, prominent = true),
@@ -37,6 +41,17 @@ internal fun BondFilterChip(selected: Boolean, onClick: () -> Unit, modifier: Mo
     if (LocalUiStyle.current == UiStyle.LIQUID_GLASS) {
         GlassButton(onClick, modifier.semantics { this.selected = selected }, enabled = enabled,
             primary = selected) { label() }
+    } else if (LocalUiStyle.current == UiStyle.MIUIX) {
+        top.yukonga.miuix.kmp.basic.Button(
+            onClick = onClick, modifier = modifier.semantics { this.selected = selected }, enabled = enabled,
+            colors = if (selected) top.yukonga.miuix.kmp.basic.ButtonDefaults.buttonColorsPrimary()
+                else top.yukonga.miuix.kmp.basic.ButtonDefaults.buttonColors(),
+            insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        ) {
+            CompositionLocalProvider(LocalContentColor provides if (selected)
+                top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.onPrimary
+                else top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.onSurface) { label() }
+        }
     } else FilterChip(selected, onClick, modifier = modifier, enabled = enabled, label = label)
 }
 
@@ -49,6 +64,15 @@ internal fun BondFormField(value: String, onValueChange: (String) -> Unit,
     visualTransformation: VisualTransformation = VisualTransformation.None,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
 ) {
+    if (LocalUiStyle.current == UiStyle.MIUIX) {
+        Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            label?.let { CompositionLocalProvider(LocalTextStyle provides MaterialTheme.typography.bodySmall) { it() } }
+            BondTextField(value, onValueChange, modifier = Modifier.fillMaxWidth(), label = "",
+                enabled = enabled, singleLine = singleLine, minLines = minLines, maxLines = maxLines,
+                isError = isError, visualTransformation = visualTransformation, keyboardOptions = keyboardOptions)
+        }
+        return
+    }
     if (LocalUiStyle.current == UiStyle.LIQUID_GLASS) TextField(
         value, onValueChange, modifier.border(1.dp,
             if (isError) MaterialTheme.colorScheme.error else glassControlBorderColor(enabled),
@@ -74,7 +98,12 @@ internal fun BondFormAction(onClick: () -> Unit, modifier: Modifier = Modifier, 
     if (LocalUiStyle.current == UiStyle.LIQUID_GLASS) GlassButton(onClick,
         if (LocalGlassDialogAction.current) modifier.fillMaxWidth() else modifier,
         enabled = enabled, contentColor = MaterialTheme.colorScheme.primary, content = content)
-    else TextButton(onClick, modifier, enabled = enabled, content = content)
+    else if (LocalUiStyle.current == UiStyle.MIUIX) {
+        top.yukonga.miuix.kmp.basic.Button(onClick, modifier, enabled = enabled,
+            insideMargin = PaddingValues(horizontal = 16.dp, vertical = 10.dp)) {
+            CompositionLocalProvider(LocalContentColor provides top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.onSurface) { content() }
+        }
+    } else TextButton(onClick, modifier, enabled = enabled, content = content)
 }
 
 
@@ -82,6 +111,12 @@ internal fun BondFormAction(onClick: () -> Unit, modifier: Modifier = Modifier, 
 @Composable
 internal fun BondDropdownMenu(expanded: Boolean, onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    if (LocalUiStyle.current == UiStyle.MIUIX) {
+        top.yukonga.miuix.kmp.window.WindowListPopup(show = expanded, onDismissRequest = onDismissRequest) {
+            top.yukonga.miuix.kmp.basic.ListPopupColumn { Column(modifier, content = content) }
+        }
+        return
+    }
     if (LocalUiStyle.current != UiStyle.LIQUID_GLASS) {
         DropdownMenu(expanded, onDismissRequest, modifier, content = content)
         return
@@ -105,4 +140,22 @@ internal fun BondDropdownMenu(expanded: Boolean, onDismissRequest: () -> Unit,
             .glassSurface(backdrop, RoundedCornerShape(28.dp), prominent = true, surfaceAlpha = 0.42f)
             .heightIn(max = 380.dp).verticalScroll(rememberScrollState()).padding(vertical = 8.dp), content = content)
     }
+}
+
+/** Slot-based service menus use the native MIUIX row surface and press indication too. */
+@Composable
+internal fun BondDropdownMenuItem(text: @Composable () -> Unit, onClick: () -> Unit,
+    modifier: Modifier = Modifier, enabled: Boolean = true) {
+    if (LocalUiStyle.current == UiStyle.MIUIX) {
+        val colors = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
+        top.yukonga.miuix.kmp.basic.Surface(onClick = onClick,
+            modifier = modifier.fillMaxWidth(), enabled = enabled,
+            color = colors.surfaceContainer, contentColor = colors.onSurfaceContainer,
+            indication = top.yukonga.miuix.kmp.utils.MiuixIndication(colors.onSurfaceContainer)) {
+            CompositionLocalProvider(LocalContentColor provides colors.onSurfaceContainer,
+                LocalTextStyle provides top.yukonga.miuix.kmp.theme.MiuixTheme.textStyles.body1) {
+                Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 20.dp, vertical = 12.dp)) { text() }
+            }
+        }
+    } else DropdownMenuItem(text = text, onClick = onClick, modifier = modifier, enabled = enabled)
 }

@@ -16,8 +16,7 @@ import com.bond.mail.data.settings.UiStyle
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.darkColorScheme as miuixDarkColorScheme
 import top.yukonga.miuix.kmp.theme.lightColorScheme as miuixLightColorScheme
-import top.yukonga.miuix.kmp.utils.SmoothRoundedCornerShape
-import top.yukonga.miuix.kmp.utils.MiuixPopupUtils.Companion.MiuixPopupHost
+import androidx.compose.foundation.shape.RoundedCornerShape
 
 /**
  * MIUIX is intentionally isolated here. Existing screens consume semantic BondMail surface roles
@@ -31,9 +30,13 @@ internal fun BondMiuixTheme(
     materialColors: ColorScheme,
     content: @Composable () -> Unit,
 ) {
-    val miuixColors = if (dark) miuixDarkColorScheme() else miuixLightColorScheme()
+    val controller = remember(dark) {
+        top.yukonga.miuix.kmp.theme.ThemeController(
+            if (dark) top.yukonga.miuix.kmp.theme.ColorSchemeMode.Dark
+            else top.yukonga.miuix.kmp.theme.ColorSchemeMode.Light)
+    }
 
-    MiuixTheme(colors = miuixColors) {
+    MiuixTheme(controller = controller) {
         val nativeColors = MiuixTheme.colorScheme
         val miuixMaterialBridge = if (dark) {
             darkColorScheme(
@@ -49,9 +52,9 @@ internal fun BondMiuixTheme(
                 onTertiary = nativeColors.onPrimaryVariant,
                 tertiaryContainer = nativeColors.tertiaryContainer,
                 onTertiaryContainer = nativeColors.onTertiaryContainer,
-                background = nativeColors.background,
+                background = nativeColors.surface,
                 onBackground = nativeColors.onBackground,
-                surface = nativeColors.surface,
+                surface = nativeColors.surfaceContainer,
                 onSurface = nativeColors.onSurface,
                 surfaceVariant = nativeColors.surfaceVariant,
                 onSurfaceVariant = nativeColors.onSurfaceVariantSummary,
@@ -77,9 +80,9 @@ internal fun BondMiuixTheme(
                 onTertiary = nativeColors.onPrimaryVariant,
                 tertiaryContainer = nativeColors.tertiaryContainer,
                 onTertiaryContainer = nativeColors.onTertiaryContainer,
-                background = nativeColors.background,
+                background = nativeColors.surface,
                 onBackground = nativeColors.onBackground,
-                surface = nativeColors.surface,
+                surface = nativeColors.surfaceContainer,
                 onSurface = nativeColors.onSurface,
                 surfaceVariant = nativeColors.surfaceVariant,
                 onSurfaceVariant = nativeColors.onSurfaceVariantSummary,
@@ -113,25 +116,21 @@ internal fun BondMiuixTheme(
                 MaterialCompatibleTypography
             },
         ) {
-            // MIUIX popups and dialogs are hosted above the app's existing navigation tree.
-            // Keeping this Box stable for both styles prevents a style switch from recreating
-            // the navigation host while still enabling native MIUIX overlays.
+            // Keep the navigation tree stable across themes. MIUIX WindowDialog owns its
+            // platform window and no longer needs the legacy global popup host.
             Box(Modifier.fillMaxSize()) {
                 GlassBackdropHost(content)
-                if (style == UiStyle.MIUIX) {
-                    MiuixPopupHost()
-                }
             }
         }
     }
 }
 
 private val MiuixCompatibleShapes = Shapes(
-    extraSmall = SmoothRoundedCornerShape(10.dp),
-    small = SmoothRoundedCornerShape(14.dp),
-    medium = SmoothRoundedCornerShape(20.dp),
-    large = SmoothRoundedCornerShape(28.dp),
-    extraLarge = SmoothRoundedCornerShape(32.dp),
+    extraSmall = RoundedCornerShape(10.dp),
+    small = RoundedCornerShape(14.dp),
+    medium = RoundedCornerShape(20.dp),
+    large = RoundedCornerShape(28.dp),
+    extraLarge = RoundedCornerShape(32.dp),
 )
 
 private val MaterialCompatibleShapes = Shapes()
