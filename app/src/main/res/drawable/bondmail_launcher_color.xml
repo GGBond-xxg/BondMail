@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Filled envelope panels follow the original themed icon's folded-paper silhouette.
+         The monochrome vector is generated from these same paths. -->
+    <!-- A little more breathing room keeps the lower corners clear of circular masks. -->
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:scaleX="0.88"
+        android:scaleY="0.88">
+    <path
+        android:fillColor="#4285F4"
+        android:pathData="M26,43.3 L40.2,54.8 L26.2,69.5 C26,68.8 26,68 26,67.3 Z" />
+    <path
+        android:fillColor="#34A853"
+        android:pathData="M42.5,56.7 L47.8,61 C52,64.3 56,64.3 60.2,61 L65.5,56.7 L80.5,72.4 C79.4,73.8 77.8,74.6 75.7,74.6 L32.3,74.6 C30.2,74.6 28.6,73.8 27.5,72.4 Z" />
+    <path
+        android:fillColor="#EA4335"
+        android:pathData="M30.2,33.4 L77.8,33.4 C80.1,33.4 82,35.3 82,37.6 C82,39.4 80.5,40.5 79.4,41.4 L60.5,56.7 C58,58.7 56.2,60 54,60 C51.8,60 50,58.7 47.5,56.7 L28.6,41.4 C27.5,40.5 26,39.4 26,37.6 C26,35.3 27.9,33.4 30.2,33.4 Z" />
+    <path
+        android:fillColor="#FBBC04"
+        android:pathData="M82,43.3 L67.8,54.8 L81.8,69.5 C82,68.8 82,68 82,67.3 Z" />
+    </group>
+</vector>
