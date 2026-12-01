@@ -29,7 +29,7 @@ def render(size, labels, target):
             line([(x-6,y),(x+6,y)],ACCENT);line([(x,y-6),(x,y+6)],ACCENT)
         else:
             line([(x-6,y+5),(x-4,y),(x+4,y-8),(x+8,y-4),(x,y+4),(x-6,y+5)],ACCENT)
-    box((1,1,w-1,h-1),"#F6F0FC",23,"#E9DEF4")
+    box((1,1,w-1,h-1),"#F6F0FC",28)
     if w < 200:
         envelope(18,19,34)
         text(18,66,labels[0],13,bold=True)
@@ -45,12 +45,13 @@ def render(size, labels, target):
         rowh = (h-75)/count
         for i in range(count):
             y = 66+i*rowh
-            box((16,y+8,42,y+34),["#E1D5F3","#D5EADD","#F1D6E3"][i%3],13)
-            text(23,y+10,chr(65+i),11,ACCENT)
-            text(53,y+4,labels[3],11,bold=True)
-            text(w-49,y+7,"09:41",8,SECONDARY)
+            box((12,y,w-12,y+rowh-2),"#EAE2F2",16 if i in (0,count-1) else 5)
+            box((20,y+8,46,y+34),["#E1D5F3","#D5EADD","#F1D6E3"][i%3],13)
+            text(27,y+10,chr(65+i),11,ACCENT)
+            text(56,y+4,labels[3],11,bold=True)
+            text(w-53,y+7,"09:41",8,SECONDARY)
             # Neutral text bars describe the layout without fabricating private mail content.
-            box((53,y+27,w-61,y+31),"#C7BFD3",2)
+            box((56,y+27,w-61,y+31),"#C7BFD3",2)
     target.parent.mkdir(parents=True,exist_ok=True)
     image.save(target,optimize=True)
 

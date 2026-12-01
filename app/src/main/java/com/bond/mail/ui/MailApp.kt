@@ -15,7 +15,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -99,6 +98,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
@@ -136,6 +136,7 @@ import com.bond.mail.data.settings.UiStyle
 import com.bond.mail.ui.theme.LocalGlassEffects
 import com.bond.mail.ui.theme.glassSurface
 import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import com.bond.mail.ui.theme.glassEffectsAllowed
 import com.bond.mail.ui.theme.LocalMiuixBackdrop
@@ -175,7 +176,6 @@ import com.bond.mail.ui.motion.bondForwardEnter
 import com.bond.mail.ui.motion.bondMotionEnabled
 import com.bond.mail.ui.motion.bondNavigationSourceHold
 import com.bond.mail.ui.motion.bondPressTransform
-import com.bond.mail.ui.motion.bondTopLevelFade
 import com.bond.mail.ui.motion.rememberBondPressInteraction
 import com.bond.mail.ui.motion.rememberBondPressScale
 import com.bond.mail.ui.theme.bondSurfaces
@@ -1591,13 +1591,10 @@ private fun MainTabs(
                 .fillMaxSize()
                 .graphicsLayer { clip = false },
         ) {
-            AnimatedContent(
-                targetState = selectedTab,
-                transitionSpec = {
-                    bondTopLevelFade(enabled = motionEnabled)
-                },
-                contentKey = { it },
-                label = "main-tab-fade",
+            com.bond.mail.ui.components.MainTabContent(
+                selectedTab = selectedTab,
+                style = settings.uiStyle,
+                motionEnabled = motionEnabled,
             ) { tab ->
                 stateHolder.SaveableStateProvider(tab) {
                     when (tab) {
@@ -1883,6 +1880,7 @@ private fun MailDrawerContent(
     }
 
     editTarget?.let { account ->
+        var authorizationExpanded by remember(account.id) { mutableStateOf(false) }
         val usesAppPassword = account.authType == AuthType.APP_PASSWORD.name
         val displayEmailValid = editDisplayEmail.trim().let { candidate ->
             candidate.length == account.email.trim().length &&
@@ -1895,7 +1893,7 @@ private fun MailDrawerContent(
             title = { Text(tr("edit_mail_account")) },
             text = {
                 Column(
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    modifier = Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Row(
@@ -1920,12 +1918,13 @@ private fun MailDrawerContent(
                             singleLine = true,
                             label = tr("account_avatar"),
                             placeholder = tr("avatar_placeholder"),
-                            supportingText = tr("avatar_single_glyph_hint"),
                         )
                     }
+                    Text(tr("avatar_single_glyph_hint"), style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End,
+                        horizontalArrangement = Arrangement.SpaceEvenly,
                     ) {
                         listOf("😀", "📮", "✉️", "⭐").forEach { emoji ->
                             IconButton(
@@ -1966,79 +1965,96 @@ private fun MailDrawerContent(
                         enabled = !editBusy,
                         singleLine = true,
                         label = tr("display_name"),
-                        supportingText = "${editDisplayName.length}/$ACCOUNT_DISPLAY_NAME_MAX_LENGTH",
+                        trailingIcon = { Text("${editDisplayName.length}/$ACCOUNT_DISPLAY_NAME_MAX_LENGTH",
+                            style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(end = 12.dp)) },
                     )
-                    if (usesAppPassword) {
-                        BondTextField(
-                            modifier = Modifier.fillMaxWidth(),
-                            value = replacementSecret,
-                            onValueChange = {
-                                replacementSecret = it
-                                editFailure = null
-                            },
-                            enabled = !editBusy,
-                            singleLine = true,
-                            label = tr("replace_authorization_code"),
-                            placeholder = tr("leave_blank_keep_current"),
-                            supportingText = tr("authorization_code_update_note"),
-                            visualTransformation = PasswordVisualTransformation(),
-                            keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Password,
-                                imeAction = ImeAction.Done,
-                            ),
-                            keyboardActions = KeyboardActions(
-                                onDone = {
-                                    keyboardController?.hide()
-                                    focusManager.clearFocus(force = true)
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                            .clickable(enabled = !editBusy) { authorizationExpanded = !authorizationExpanded }
+                            .padding(horizontal = 4.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(tr("account_authorization"), style = MaterialTheme.typography.bodyLarge)
+                            Text(tr("account_authorization_optional"), style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Icon(Icons.Default.ExpandMore, null,
+                            modifier = Modifier.graphicsLayer { rotationZ = if (authorizationExpanded) 180f else 0f })
+                    }
+                    if (authorizationExpanded) {
+                        if (usesAppPassword) {
+                            BondTextField(
+                                modifier = Modifier.fillMaxWidth(),
+                                value = replacementSecret,
+                                onValueChange = {
+                                    replacementSecret = it
+                                    editFailure = null
                                 },
-                            ),
-                        )
-                    } else {
-                        Text(
-                            tr("oauth_reauthorization_note"),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        BondSecondaryButton(
-                            enabled = !editBusy && editDisplayName.isNotBlank(),
-                            onClick = {
-                                val host = activity
-                                if (host == null) {
-                                    editFailure = UiFailure("error_oauth_failed")
-                                    return@BondSecondaryButton
-                                }
-                                editBusy = true
-                                editFailure = null
-                                onStartOAuthReauthorization(
-                                    account.id,
-                                    editDisplayName.trim(),
-                                    host,
-                                    { pendingIntent ->
-                                        pendingGoogleReauthorizationAccountId = account.id
-                                        pendingGoogleReauthorizationDisplayName = editDisplayName.trim()
-                                        runCatching {
-                                            googleReauthorizationLauncher.launch(
-                                                IntentSenderRequest.Builder(pendingIntent.intentSender).build(),
-                                            )
-                                        }.onFailure {
-                                            finishEditAuthorization(
-                                                success = false,
-                                                failure = UiFailure("error_oauth_failed"),
-                                            )
-                                        }
+                                enabled = !editBusy,
+                                singleLine = true,
+                                label = tr("replace_authorization_code"),
+                                supportingText = tr("authorization_code_update_note"),
+                                visualTransformation = PasswordVisualTransformation(),
+                                keyboardOptions = KeyboardOptions(
+                                    keyboardType = KeyboardType.Password,
+                                    imeAction = ImeAction.Done,
+                                ),
+                                keyboardActions = KeyboardActions(
+                                    onDone = {
+                                        keyboardController?.hide()
+                                        focusManager.clearFocus(force = true)
                                     },
-                                    ::finishEditAuthorization,
-                                )
-                            },
-                        ) {
-                            if (editBusy) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(18.dp),
-                                    strokeWidth = 2.dp,
-                                )
-                                Spacer(Modifier.width(8.dp))
+                                ),
+                            )
+                        } else {
+                            Text(
+                                tr("oauth_reauthorization_note"),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            BondSecondaryButton(
+                                enabled = !editBusy && editDisplayName.isNotBlank(),
+                                onClick = {
+                                    val host = activity
+                                    if (host == null) {
+                                        editFailure = UiFailure("error_oauth_failed")
+                                        return@BondSecondaryButton
+                                    }
+                                    editBusy = true
+                                    editFailure = null
+                                    onStartOAuthReauthorization(
+                                        account.id,
+                                        editDisplayName.trim(),
+                                        host,
+                                        { pendingIntent ->
+                                            pendingGoogleReauthorizationAccountId = account.id
+                                            pendingGoogleReauthorizationDisplayName = editDisplayName.trim()
+                                            runCatching {
+                                                googleReauthorizationLauncher.launch(
+                                                    IntentSenderRequest.Builder(pendingIntent.intentSender).build(),
+                                                )
+                                            }.onFailure {
+                                                finishEditAuthorization(
+                                                    success = false,
+                                                    failure = UiFailure("error_oauth_failed"),
+                                                )
+                                            }
+                                        },
+                                        ::finishEditAuthorization,
+                                    )
+                                },
+                            ) {
+                                if (editBusy) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(18.dp),
+                                        strokeWidth = 2.dp,
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                }
+                                Text(tr("reauthorize_mailbox"))
                             }
-                            Text(tr("reauthorize_mailbox"))
                         }
                     }
                     editFailure?.let { failure ->
@@ -2052,6 +2068,7 @@ private fun MailDrawerContent(
             },
             confirmButton = {
                 BondPrimaryButton(
+                    modifier = if (LocalUiStyle.current == UiStyle.MIUIX) Modifier.fillMaxWidth().heightIn(min = 58.dp) else Modifier,
                     enabled = !editBusy && editDisplayName.isNotBlank() && displayEmailValid,
                     onClick = {
                         editBusy = true

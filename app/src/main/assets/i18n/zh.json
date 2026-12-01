@@ -641,5 +641,9 @@
   "avatar_custom": "自定义表情或字符",
   "mail_zoom_in": "放大正文",
   "mail_zoom_out": "缩小正文",
-  "mail_zoom_reset": "恢复默认缩放"
+  "mail_zoom_reset": "恢复默认缩放",
+  "account_authorization": "更新授权信息",
+  "account_authorization_optional": "可选，仅在密码或授权失效时更改。",
+  "widget_edit_target": "正在编辑",
+  "widget_new": "新建小部件"
 }

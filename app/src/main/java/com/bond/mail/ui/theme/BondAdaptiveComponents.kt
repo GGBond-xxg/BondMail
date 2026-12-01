@@ -617,7 +617,8 @@ fun BondAlertDialog(
                                 title()
                             }
                         }
-                        text?.invoke()
+                        // Measure actions first so a scrollable form cannot push them below the IME.
+                        if (text != null) Box(Modifier.weight(1f, fill = false)) { text() }
                         Spacer(Modifier.height(2.dp))
                         if (dismissButton != null && neutralButton != null) {
                             BondThreeActionLayout(

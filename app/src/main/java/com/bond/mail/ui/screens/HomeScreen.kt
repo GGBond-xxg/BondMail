@@ -77,7 +77,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import com.bond.mail.ui.theme.BondIcon as Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import com.bond.mail.ui.theme.BondFormAction as TextButton
 import androidx.compose.material3.Scaffold
@@ -293,7 +292,7 @@ fun HomeScreen(
 
     fun clearSelection() = selectedIds.clear()
 
-    BackHandler(enabled = inSelectionMode) { clearSelection() }
+    BackHandler(enabled = chromeControllerEnabled && inSelectionMode) { clearSelection() }
 
     if (accounts.isEmpty()) {
         Scaffold { padding ->
@@ -897,20 +896,6 @@ fun HomeScreen(
                         }
                     }
 
-                    AnimatedVisibility(
-                        visible = busy && !materialLayout,
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .fillMaxWidth(),
-                        enter = fadeIn(tween(BondMotionDuration.EffectShort)),
-                        exit = fadeOut(tween(BondMotionDuration.EffectShort)),
-                    ) {
-                        LinearProgressIndicator(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(3.dp),
-                        )
-                    }
                 }
             }
         }
@@ -1098,7 +1083,8 @@ internal fun ElasticRefreshContainer(
             onRefresh = onRefresh,
             modifier = modifier,
             contentPadding = PaddingValues(top = indicatorTop),
-            refreshTexts = listOf(tr("pull_to_refresh_hint"), tr("release_to_refresh_hint"), tr("refreshing"), tr("refresh_complete")),
+            color = com.bond.mail.ui.components.mailLoadingIndicatorColor(),
+            refreshTexts = listOf("", "", "", ""),
             content = content,
         )
         return
@@ -1106,9 +1092,10 @@ internal fun ElasticRefreshContainer(
     val density = LocalDensity.current
     val haptics = LocalHapticFeedback.current
     val motionEnabled = bondMotionEnabled()
-    val materialLayout = LocalUiStyle.current == UiStyle.MATERIAL3
+    val glassLayout = LocalUiStyle.current == UiStyle.LIQUID_GLASS
     val triggerPx = with(density) { 80.dp.toPx() }
     val maximumPx = with(density) { 128.dp.toPx() }
+    val refreshHoldPx = with(density) { 56.dp.toPx() }
     var pullOffsetPx by remember { mutableFloatStateOf(0f) }
     var returning by remember { mutableStateOf(false) }
     var keepIndicatorDuringReturn by remember { mutableStateOf(false) }
@@ -1151,7 +1138,7 @@ internal fun ElasticRefreshContainer(
         }
     }
 
-    val nestedScrollConnection = remember(triggerPx, maximumPx, motionEnabled) {
+    val nestedScrollConnection = remember(triggerPx, maximumPx, refreshHoldPx, motionEnabled, glassLayout) {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
                 if (!latestEnabled) return Offset.Zero
@@ -1197,7 +1184,12 @@ internal fun ElasticRefreshContainer(
                 if (latestRefreshing || pullOffsetPx <= 0f) return Velocity.Zero
                 val shouldRefresh = pullOffsetPx >= triggerPx
                 if (shouldRefresh) latestOnRefresh()
-                settle(target = 0f, keepIndicator = shouldRefresh)
+                settle(
+                    target = if (shouldRefresh) refreshHoldPx else 0f,
+                    keepIndicator = shouldRefresh,
+                )
+                // A very fast refresh may finish before the release animation does.
+                if (!latestRefreshing && pullOffsetPx > 0f) settle(0f, keepIndicator = shouldRefresh)
                 thresholdHapticSent = false
                 return Velocity(0f, available.y)
             }
@@ -1205,7 +1197,8 @@ internal fun ElasticRefreshContainer(
     }
 
     LaunchedEffect(refreshing) {
-        if (!refreshing && pullOffsetPx > 0f) settle(0f)
+        if (refreshing) settle(refreshHoldPx, keepIndicator = true)
+        if (!refreshing && pullOffsetPx > 0f) settle(0f, keepIndicator = true)
         if (!refreshing) thresholdHapticSent = false
     }
 
@@ -1214,31 +1207,35 @@ internal fun ElasticRefreshContainer(
         if (!enabled) thresholdHapticSent = false
     }
 
-    // Reserve a 10 dp stroke with 12 dp breathing room above and below it. This belongs to
-    // the list viewport, so the fixed app bar and bottom dock never jump with loading state.
-    val indicatorVisible = refreshing || (pullOffsetPx > 0f && (!returning || keepIndicatorDuringReturn))
-    val refreshSpacing by androidx.compose.animation.core.animateDpAsState(
-        targetValue = if (materialLayout && indicatorVisible) 34.dp else 0.dp,
-        animationSpec = tween(if (motionEnabled) BondMotionDuration.RefreshReturn else 0, easing = BondMotionEasing.Standard),
-        label = "refresh-spacing",
-    )
+    // Only the list viewport moves; the fixed app bar and bottom dock stay in place.
+    val indicatorVisible = refreshing || pullOffsetPx > 0f
     Box(modifier.nestedScroll(nestedScrollConnection)) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(top = refreshSpacing)
                 .offset { IntOffset(0, pullOffsetPx.roundToInt()) },
         ) {
             content()
         }
-        if (materialLayout) {
-            AnimatedVisibility(
-                visible = indicatorVisible,
-                modifier = Modifier.align(Alignment.TopCenter).padding(top = indicatorTop + 12.dp, start = 12.dp, end = 12.dp),
-                enter = fadeIn(tween(if (motionEnabled) 120 else 0)),
-                exit = fadeOut(tween(if (motionEnabled) 120 else 0)),
-            ) {
-                MailRefreshIndicator(refreshing, (pullOffsetPx / triggerPx).coerceIn(0f, 1f))
+        if (indicatorVisible) {
+            val progress = (pullOffsetPx / triggerPx).coerceIn(0f, 1f)
+            val spinning = refreshing || keepIndicatorDuringReturn || progress >= 1f
+            val refreshDescription = tr("refreshing")
+            val indicatorModifier = Modifier.align(Alignment.TopCenter)
+                    .padding(top = indicatorTop)
+                    .offset {
+                        IntOffset(0, ((pullOffsetPx - with(density) { 28.dp.toPx() }) / 2f).coerceAtLeast(0f).roundToInt())
+                    }
+                    .graphicsLayer {
+                        alpha = (pullOffsetPx / with(density) { 28.dp.toPx() }).coerceIn(0f, 1f)
+                    }
+                    .semantics { if (refreshing) contentDescription = refreshDescription }
+            if (glassLayout) {
+                com.bond.mail.ui.components.GlassActivityIndicator(
+                    spinning = spinning, pullProgress = progress, modifier = indicatorModifier,
+                )
+            } else {
+                MailRefreshIndicator(spinning, progress, indicatorModifier)
             }
         }
     }

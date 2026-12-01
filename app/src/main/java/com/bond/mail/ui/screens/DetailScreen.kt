@@ -2290,7 +2290,7 @@ internal fun MailDocumentPlaceholder(
             )
             // Do not suggest a body height or paint a card before its HTML dimensions are known.
             // This area is continuous with the page; the actual document fades in over it.
-            if (showProgress && preview.isBlank() && LocalUiStyle.current != UiStyle.LIQUID_GLASS) {
+            if (showProgress && preview.isBlank()) {
                 // Center within the remaining reading area, excluding the persistent action dock
                 // and system navigation inset. A fixed-height placeholder put this near the header.
                 Box(

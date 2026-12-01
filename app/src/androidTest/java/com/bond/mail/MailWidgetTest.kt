@@ -122,4 +122,42 @@ class MailWidgetTest {
             assertTrue(widgetLayout(320f,350f,2f,true).rows < widgetLayout(320f,350f,1f,true).rows)
         } finally { store.delete(-9001); store.delete(-9002) }
     }
+
+    @Test fun refreshingUsesThemedSpinnerWithoutTextOrClippedRows() {
+        val store = WidgetStore(context)
+        store.setRefreshing("loading-fixture", true)
+        try {
+            val strings = loadJsonStrings(context, "en")
+            val renderer = WidgetRenderer(context, strings)
+            val snapshot = WidgetSnapshot("Personal", "alex@example.test", true, 12,
+                (1..6).map { WidgetMail("fixture-$it", "Alex", "Design review", "Preview", 0, true) })
+            for (style in UiStyle.entries) for (size in listOf(SizeF(110f,110f), SizeF(160f,170f), SizeF(320f,190f), SizeF(320f,350f))) {
+                val remote = renderer.render(-1, WidgetConfig("loading-fixture", style, ThemeMode.DARK), snapshot, size, false)
+                instrumentation.runOnMainSync {
+                    val view = remote.apply(context, FrameLayout(context))
+                    val density = context.resources.displayMetrics.density
+                    val w = (size.width * density).toInt(); val h = (size.height * density).toInt()
+                    view.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY))
+                    view.layout(0, 0, w, h)
+                    val loading = view.findViewById<ViewGroup>(R.id.widget_loading)
+                    assertEquals(View.VISIBLE, loading.visibility)
+                    assertEquals(1, (0 until loading.childCount).count { loading.getChildAt(it).visibility == View.VISIBLE })
+                    val spinner = (0 until loading.childCount).map { loading.getChildAt(it) }.first { it.visibility == View.VISIBLE } as android.widget.ProgressBar
+                    assertTrue(spinner.isIndeterminate)
+                    assertTrue(spinner.indeterminateDrawable is android.graphics.drawable.Animatable)
+                    assertEquals(View.GONE, view.findViewById<View>(R.id.widget_status).visibility)
+                    val rows = view.findViewById<ViewGroup>(R.id.widget_rows)
+                    if (rows.visibility == View.VISIBLE && rows.childCount > 0) assertTrue(rows.getChildAt(rows.childCount - 1).bottom <= rows.height)
+                    val content = view.findViewById<View>(R.id.widget_content)
+                    assertTrue(loading.bottom <= content.height - content.paddingBottom)
+                    if (size.width == 320f && size.height == 350f) {
+                        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+                        view.draw(Canvas(bitmap))
+                        File(context.getExternalFilesDir(null), "widget-refresh-$style.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                        bitmap.recycle()
+                    }
+                }
+            }
+        } finally { store.setRefreshing("loading-fixture", false) }
+    }
 }

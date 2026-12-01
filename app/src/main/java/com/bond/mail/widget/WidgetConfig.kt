@@ -58,12 +58,12 @@ class WidgetStore(context: Context) {
 data class WidgetLayout(val compact: Boolean, val rows: Int, val summary: Boolean, val rowHeight: Int)
 
 /** Budget actual dp and scaled text, not the launcher's advertised cell count. */
-fun widgetLayout(width: Float, height: Float, fontScale: Float, preview: Boolean, status: Boolean = false): WidgetLayout {
+fun widgetLayout(width: Float, height: Float, fontScale: Float, preview: Boolean, status: Boolean = false, loading: Boolean = false): WidgetLayout {
     val scale = fontScale.coerceAtLeast(1f)
     val compact = width < 235f || height < 155f
     val summary = !compact && height >= 285f && preview
     val minimumRow = maxOf(37, ((if (summary) 54 else 37) * scale).toInt())
-    val reserved = 28 + maxOf(48, (34 * scale).toInt()) + if (status) (16 * scale).toInt() else 0
+    val reserved = 28 + maxOf(48, (34 * scale).toInt()) + (if (status) (16 * scale).toInt() else 0) + (if (loading) 24 else 0)
     val rows = if (compact) 0 else ((height - reserved) / (minimumRow + 1)).toInt().coerceIn(0, 6)
     val rowHeight = if (rows > 0) ((height - reserved) / rows - 1).toInt().coerceIn(minimumRow, maxOf(minimumRow, (64 * scale).toInt())) else minimumRow
     return WidgetLayout(compact, rows, summary, rowHeight)

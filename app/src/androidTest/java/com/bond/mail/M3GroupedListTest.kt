@@ -10,7 +10,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Outline
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -45,7 +44,6 @@ class M3GroupedListTest {
         var selected by mutableStateOf<String?>(null)
         var refreshing by mutableStateOf(false)
         var refreshCount = 0
-        var primary = 0
         var density = 1f
         val corners = mutableMapOf<String, Pair<Float, Float>>()
         val topHistory = mutableListOf<Float>()
@@ -73,7 +71,6 @@ class M3GroupedListTest {
             assertTrue(installed)
             scenario.onActivity { activity -> activity.setContent {
                 BondMailTheme(AppSettings(uiStyle = UiStyle.MATERIAL3)) {
-                    primary = MaterialTheme.colorScheme.primary.toArgb()
                     density = LocalDensity.current.density
                     JsonStringsProvider("en") {
                         ElasticRefreshContainer(
@@ -149,7 +146,7 @@ class M3GroupedListTest {
             settle()
             checkCorners("A", 24f, 24f)
             val restingY = device.findObject(By.text("A")).visibleBounds.top
-            // Keep the real pointer down: no refresh or wave may begin until it is released.
+            // Keep the real pointer down: loading cannot begin until it is released.
             fun touch(downTime: Long, action: Int, y: Float) {
                 val event = android.view.MotionEvent.obtain(downTime, android.os.SystemClock.uptimeMillis(),
                     action, device.displayWidth / 2f, y, 0)
@@ -205,44 +202,16 @@ class M3GroupedListTest {
                 android.os.SystemClock.sleep(15)
             }
             settle()
-            fun paintedProgressHeight(): Int {
-                val bitmap = instrumentation.uiAutomation.takeScreenshot()
-                var minY = bitmap.height
-                var maxY = -1
-                try {
-                    for (y in (52 * density).toInt() until (67 * density).toInt()) {
-                        for (x in 60 until bitmap.width - 60 step 3) {
-                            val pixel = bitmap.getPixel(x, y)
-                            if (listOf(0, 8, 16).all { shift ->
-                                kotlin.math.abs(((pixel shr shift) and 255) - ((primary shr shift) and 255)) < 6
-                            }) { minY = minOf(minY, y); maxY = maxOf(maxY, y) }
-                        }
-                    }
-                } finally { bitmap.recycle() }
-                return if (maxY >= minY) maxY - minY + 1 else 0
-            }
             instrumentation.runOnMainSync { assertEquals("Holding the pull cannot start loading", 0, refreshCount) }
-            val straightHeight = paintedProgressHeight()
-            assertTrue("Held progress must actually paint in its top-edge bounds", straightHeight > 0)
-            assertTrue("Held pull must be a straight stroke", straightHeight <= 4 * density + 2)
             touch(downTime, android.view.MotionEvent.ACTION_UP, 1820f)
             assertTrue(device.wait(Until.hasObject(By.desc("Refreshing…")), 3_000))
             settle()
-            // The indeterminate segment periodically contracts to almost nothing. Inspect a cycle
-            // instead of treating a single nearly-empty segment as a missing wave.
-            val waveDeadline = android.os.SystemClock.uptimeMillis() + 2500
-            var waveHeight = paintedProgressHeight()
-            while (waveHeight <= straightHeight + density && android.os.SystemClock.uptimeMillis() < waveDeadline) {
-                android.os.SystemClock.sleep(80)
-                waveHeight = maxOf(waveHeight, paintedProgressHeight())
-            }
-            assertTrue("Released refresh must grow a wave: straight=$straightHeight wave=$waveHeight density=$density",
-                waveHeight > straightHeight + density)
             instrumentation.runOnMainSync { assertEquals(1, refreshCount) }
             val progressBounds = device.findObject(By.desc("Refreshing…")).visibleBounds
-            assertTrue("Mailbox refresh belongs to the top edge, not a floating circle",
-                progressBounds.width() > progressBounds.height() * 10)
-            assertEquals("Loading reserves space below the fixed bar", restingY + 34 * density,
+            assertEquals("Mailbox refresh is a compact circle",
+                progressBounds.width(), progressBounds.height())
+            assertEquals(28 * density, progressBounds.width().toFloat(), 2f)
+            assertEquals("Loading reserves space below the fixed bar", restingY + 56 * density,
                 device.findObject(By.text("A")).visibleBounds.top.toFloat(), 1f)
             val returnPositions = mutableListOf<Int>()
             instrumentation.runOnMainSync { refreshing = false }
@@ -255,7 +224,7 @@ class M3GroupedListTest {
             assertEquals("Spacing must fully collapse after refreshing", restingY,
                 device.findObject(By.text("A")).visibleBounds.top)
             assertTrue("Spacing must animate rather than jump back", returnPositions.any {
-                it > restingY + 1 && it < restingY + (34 * density).toInt() - 1
+                it > restingY + 1 && it < restingY + (56 * density).toInt() - 1
             })
             assertTrue(device.wait(Until.gone(By.desc("Refreshing…")), 2_000))
             instrumentation.runOnMainSync { rows = emptyList() }

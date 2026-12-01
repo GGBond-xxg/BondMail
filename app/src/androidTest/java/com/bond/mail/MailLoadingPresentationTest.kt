@@ -23,6 +23,8 @@ import com.bond.mail.ui.screens.MailDocumentPlaceholder
 import com.bond.mail.ui.screens.rememberMailHeaderLayout
 import com.bond.mail.ui.theme.BondMailTheme
 import com.bond.mail.ui.theme.bondSurfaces
+import com.bond.mail.ui.theme.bottomDockHeight
+import com.bond.mail.ui.theme.BottomDockDefaults
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -53,6 +55,7 @@ class MailLoadingPresentationTest {
                     JsonStringsProvider("en") {
                         val layout = rememberMailHeaderLayout(header.subject)
                         val density = LocalDensity.current
+                        val dockSpace = bottomDockHeight() + BottomDockDefaults.BottomSpacing
                         pageColor = MaterialTheme.bondSurfaces.page.toArgb()
                         // Inside the former body's left padding, away from skeleton/progress pixels.
                         insetX = with(density) { 24.dp.roundToPx() }
@@ -61,7 +64,7 @@ class MailLoadingPresentationTest {
                         }
                         progressCenterY = with(density) {
                             val bodyTop = (80.dp + layout.subjectBlockHeight + layout.senderBlockHeight + 12.dp).toPx()
-                            val bodyBottom = device.displayHeight - WindowInsets.navigationBars.getBottom(density) - 72.dp.toPx()
+                            val bodyBottom = device.displayHeight - WindowInsets.navigationBars.getBottom(density) - dockSpace.toPx()
                             (bodyTop + bodyBottom) / 2f
                         }
                         MailDocumentPlaceholder(true, header, layout, "", 80.dp,
@@ -73,14 +76,25 @@ class MailLoadingPresentationTest {
                 instrumentation.runOnMainSync { style = variant; theme = mode }
                 instrumentation.waitForIdleSync()
                 Thread.sleep(300)
-                if (variant == UiStyle.MATERIAL3) {
-                    val progress = device.findObject(By.desc("Loading…"))
-                    assertNotNull("Reader must expose its loading indicator", progress)
+                run {
+                    // Theme swaps replace the semantics node; resolve bounds within one attempt.
+                    var bounds: android.graphics.Rect? = null
+                    for (attempt in 0 until 10) {
+                        try { bounds = device.findObject(By.desc("Loading…"))?.visibleBounds }
+                        catch (_: androidx.test.uiautomator.StaleObjectException) { }
+                        if (bounds != null) break
+                        Thread.sleep(50)
+                    }
+                    assertNotNull("Reader must expose its loading indicator: $variant/$mode", bounds)
                     assertEquals("Indicator must center between header and action dock", progressCenterY,
-                        progress.visibleBounds.exactCenterY(), 2f)
+                        bounds!!.exactCenterY(), 2f)
                 }
                 val bitmap = instrumentation.uiAutomation.takeScreenshot()
                 try {
+                    java.io.File(instrumentation.targetContext.getExternalFilesDir(null),
+                        "loading-$variant-$mode.png").outputStream().use {
+                        bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+                    }
                     // SurfaceFlinger can quantize a dark channel by one level. Compare the body
                     // with the real page in the same frame, not an unconverted sRGB integer.
                     val pagePixel = bitmap.getPixel(1, bodyY)

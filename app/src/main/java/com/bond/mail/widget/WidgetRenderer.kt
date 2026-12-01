@@ -59,15 +59,16 @@ class WidgetRenderer(private val context: Context, private val strings: JsonStri
         }
         val colors = palette(c.style, dark)
         val valid = config != null && snapshot.valid
+        val refreshing = valid && WidgetStore(context).refreshing(c.accountId)
         val status = when {
             !valid -> text("widget_settings")
-            WidgetStore(context).refreshing(c.accountId) -> text("refreshing")
+            refreshing -> ""
             !isOnline() -> text("widget_offline")
             snapshot.syncError -> text("widget_cached_error")
             else -> ""
         }
         val layout = widgetLayout(size.width, size.height, context.resources.configuration.fontScale,
-            c.preview && c.privacy == WidgetPrivacy.NORMAL, status.isNotEmpty())
+            c.preview && c.privacy == WidgetPrivacy.NORMAL, status.isNotEmpty(), refreshing)
         val rv = RemoteViews(context.packageName, R.layout.widget_mail)
         fun visible(view: Int, show: Boolean) = rv.setViewVisibility(view, if (show) View.VISIBLE else View.GONE)
         fun label(view: Int, value: String, secondary: Boolean = false) {
@@ -100,13 +101,22 @@ class WidgetRenderer(private val context: Context, private val strings: JsonStri
         val showStatus = status.isNotEmpty() && (!layout.compact || size.height >= 140)
         visible(R.id.widget_status, showStatus)
         label(R.id.widget_status, status, true)
+        visible(R.id.widget_loading, refreshing)
+        listOf(R.id.widget_loading_m3, R.id.widget_loading_miuix, R.id.widget_loading_glass).forEachIndexed { index, view ->
+            visible(view, refreshing && index == when (c.style) {
+                UiStyle.MATERIAL3 -> 0
+                UiStyle.MIUIX -> 1
+                UiStyle.LIQUID_GLASS -> 2
+            })
+            rv.setContentDescription(view, text("loading"))
+        }
         val showSmallLogo = size.height >= 145 * scale
         visible(R.id.widget_compact_logo, showSmallLogo)
         val showUnreadLabel = c.unread && size.height >= 120 * scale
         visible(R.id.widget_unread_label, showUnreadLabel)
         if (layout.compact) {
             val budget = size.height - 28 - 22 * scale - (if (showSmallLogo) 44 else 0) -
-                (if (showStatus) 16 * scale else 0f) - (if (showUnreadLabel) 16 * scale else 0f)
+                (if (showStatus) 16 * scale else 0f) - (if (refreshing) 24 else 0) - (if (showUnreadLabel) 16 * scale else 0f)
             rv.setTextViewTextSize(R.id.widget_count, android.util.TypedValue.COMPLEX_UNIT_SP,
                 (budget / (1.25f * scale)).coerceIn(16f, 28f))
         }
@@ -130,7 +140,8 @@ class WidgetRenderer(private val context: Context, private val strings: JsonStri
         rv.setContentDescription(R.id.widget_title, titleDescription)
         rv.setContentDescription(R.id.widget_compact_title, titleDescription)
         rv.removeAllViews(R.id.widget_rows)
-        if (valid && !layout.compact) snapshot.rows.take(layout.rows).forEach { source ->
+        val shownRows = snapshot.rows.take(layout.rows)
+        if (valid && !layout.compact) shownRows.forEachIndexed { index, source ->
             val mail = source.copy(
                 sender = source.sender.takeIf { c.sender }.orEmpty(),
                 senderAddress = source.senderAddress.takeIf { c.sender }.orEmpty(),
@@ -139,6 +150,8 @@ class WidgetRenderer(private val context: Context, private val strings: JsonStri
                 time = source.time.takeIf { c.time },
             )
             val row = RemoteViews(context.packageName, R.layout.widget_mail_row)
+            row.setImageViewBitmap(R.id.widget_row_background, rowBackground(size.width - 24, layout.rowHeight,
+                colors, c.style, index == 0, index == shownRows.lastIndex))
             row.setInt(R.id.widget_row_body, "setMinimumHeight", dp(layout.rowHeight))
             if (Build.VERSION.SDK_INT >= 31) row.setViewLayoutHeight(R.id.widget_row_body, layout.rowHeight.toFloat(), android.util.TypedValue.COMPLEX_UNIT_DIP)
             else row.setInt(R.id.widget_row_body, "setMinimumHeight", dp(layout.rowHeight))
@@ -155,7 +168,7 @@ class WidgetRenderer(private val context: Context, private val strings: JsonStri
             row.setTextColor(R.id.widget_subject, colors.secondary)
             row.setTextColor(R.id.widget_preview, colors.secondary)
             row.setTextColor(R.id.widget_time, colors.secondary)
-            row.setInt(R.id.widget_divider, "setBackgroundColor", if (c.style == UiStyle.MIUIX) colors.divider else 0)
+            row.setInt(R.id.widget_divider, "setBackgroundColor", if (c.style != UiStyle.MATERIAL3 && index != shownRows.lastIndex) colors.divider else 0)
             // Typeface cannot be set through RemoteViews. A bold span survives parceling on all supported Android versions.
             if (mail.unread) row.setTextViewText(R.id.widget_sender, android.text.SpannableString(sender).apply {
                 setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, length, 0)
@@ -198,28 +211,29 @@ class WidgetRenderer(private val context: Context, private val strings: JsonStri
         Intent(context, WidgetConfigActivity::class.java).setData(Uri.parse("bondmail-widget://configure/$id"))
             .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id), flags)
 
-    private data class Palette(val background: Int, val foreground: Int, val secondary: Int, val accent: Int, val divider: Int, val gradient: Int)
+    private data class Palette(val background: Int, val foreground: Int, val secondary: Int, val accent: Int, val divider: Int, val gradient: Int, val card: Int, val onAccent: Int)
     private fun palette(style: UiStyle, dark: Boolean): Palette {
         val scheme = if (Build.VERSION.SDK_INT >= 31) {
             if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         } else if (dark) darkColorScheme() else lightColorScheme()
-        if (style == UiStyle.MATERIAL3) return Palette(scheme.surfaceContainer.toArgb(), scheme.onSurface.toArgb(), scheme.onSurfaceVariant.toArgb(), scheme.primary.toArgb(), scheme.outlineVariant.toArgb(), scheme.surfaceContainer.toArgb())
-        if (style == UiStyle.LIQUID_GLASS) return if (dark) Palette(0x44141414, 0xFFFFFFFF.toInt(), 0xE6FFFFFF.toInt(), 0xFFFFFFFF.toInt(), 0x26FFFFFF, 0x60141414)
-            else Palette(0x88FFFFFF.toInt(), 0xFF142032.toInt(), 0xFF344256.toInt(), 0xFF142032.toInt(), 0x33FFFFFF, 0x66FFFFFF)
-        return if (dark) Palette(0xFF21252D.toInt(), 0xFFF5F6FA.toInt(), 0xFFC2C8D2.toInt(), 0xFF7CB7FF.toInt(), 0xFF353B46.toInt(), 0xFF21252D.toInt())
-            else Palette(0xFFFCFDFF.toInt(), 0xFF181C24.toInt(), 0xFF526078.toInt(), 0xFF0969DD.toInt(), 0xFFE7EDF5.toInt(), 0xFFFCFDFF.toInt())
+        if (style == UiStyle.MATERIAL3) return Palette(scheme.surfaceContainerLow.toArgb(), scheme.onSurface.toArgb(), scheme.onSurfaceVariant.toArgb(), scheme.primary.toArgb(), scheme.outlineVariant.toArgb(), scheme.surfaceContainerLow.toArgb(), scheme.surfaceContainerHighest.toArgb(), scheme.onPrimary.toArgb())
+        if (style == UiStyle.LIQUID_GLASS) return if (dark) Palette(0x44141414, 0xFFFFFFFF.toInt(), 0xCCFFFFFF.toInt(), 0xFF64B5F6.toInt(), 0x26FFFFFF, 0x60141414, 0x302C2C2C, 0xFF101010.toInt())
+            else Palette(0x88FFFFFF.toInt(), 0xFF142032.toInt(), 0xFF344256.toInt(), 0xFF007AFF.toInt(), 0x18000000, 0x66FFFFFF, 0x44FFFFFF, 0xFFFFFFFF.toInt())
+        val native = if (dark) top.yukonga.miuix.kmp.theme.darkColorScheme() else top.yukonga.miuix.kmp.theme.lightColorScheme()
+        return Palette(native.surface.toArgb(), native.onSurface.toArgb(), native.onSurfaceVariantSummary.toArgb(),
+            native.primary.toArgb(), native.dividerLine.toArgb(), native.surface.toArgb(), native.surfaceContainer.toArgb(), native.onPrimary.toArgb())
     }
 
     private fun actionIcon(p: Palette, style: UiStyle, action: String): Bitmap = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888).apply {
         val canvas = Canvas(this).apply { scale(2f, 2f) }
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        val primary = action == "compose" && style == UiStyle.MIUIX
+        val primary = action != "refresh"
         paint.color = when {
             style == UiStyle.LIQUID_GLASS -> 0x28FFFFFF
-            primary -> 0xFF2478FF.toInt()
-            else -> (p.accent and 0x00FFFFFF) or 0x20000000
+            primary -> p.accent
+            else -> p.card
         }
-        val radius = if (action == "plus") 20f else 16f
+        val radius = 20f
         canvas.drawCircle(24f, 24f, radius, paint)
         if (style == UiStyle.LIQUID_GLASS) {
             paint.style = Paint.Style.STROKE; paint.strokeWidth = .8f; paint.color = 0x99FFFFFF.toInt()
@@ -227,7 +241,7 @@ class WidgetRenderer(private val context: Context, private val strings: JsonStri
         }
         paint.shader = null; paint.style = Paint.Style.STROKE; paint.strokeWidth = 1.8f
         paint.strokeCap = Paint.Cap.ROUND; paint.strokeJoin = Paint.Join.ROUND
-        paint.color = if (primary) android.graphics.Color.WHITE else p.accent
+        paint.color = if (primary && style != UiStyle.LIQUID_GLASS) p.onAccent else if (primary) p.accent else p.secondary
         when (action) {
             "plus" -> { canvas.drawLine(17f,24f,31f,24f,paint); canvas.drawLine(24f,17f,24f,31f,paint) }
             "refresh" -> {
@@ -314,6 +328,23 @@ class WidgetRenderer(private val context: Context, private val strings: JsonStri
                 canvas.drawRoundRect(rect, radius, radius, paint)
             }
             synchronized(backgrounds) { backgrounds.put(key, this) }
+        }
+    }
+
+    private fun rowBackground(width: Float, height: Int, p: Palette, style: UiStyle, first: Boolean, last: Boolean): Bitmap {
+        val w = width.toInt().coerceIn(1, 500)
+        val h = (height + 1).coerceAtLeast(1)
+        return Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).apply {
+            val outer = if (style == UiStyle.MATERIAL3) 20f else 18f
+            val inner = if (style == UiStyle.MATERIAL3) 5f else 0f
+            val top = if (first) outer else inner
+            val bottom = if (last) outer else inner
+            val path = android.graphics.Path().apply {
+                // M3 separates cards; native/glass groups keep their surface underneath the inset divider.
+                addRoundRect(RectF(0f, 0f, w.toFloat(), (if (style == UiStyle.MATERIAL3) h - 1 else h).toFloat()),
+                    floatArrayOf(top, top, top, top, bottom, bottom, bottom, bottom), android.graphics.Path.Direction.CW)
+            }
+            Canvas(this).drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = p.card })
         }
     }
     companion object {
