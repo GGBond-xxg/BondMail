@@ -453,6 +453,8 @@ fun HomeScreen(
             enabled = !inSelectionMode,
             modifier = Modifier.fillMaxSize(),
             indicatorTop = (topChromeHeight + topChromeOffset).coerceAtLeast(statusBarInset),
+            // LazyColumn's 6dp top padding plus the folder strip's 4dp inset.
+            indicatorContentInset = 10.dp,
         ) {
             LazyColumn(
                     state = listState,
@@ -1075,14 +1077,23 @@ internal fun ElasticRefreshContainer(
     enabled: Boolean = true,
     modifier: Modifier = Modifier,
     indicatorTop: Dp = 0.dp,
+    indicatorContentInset: Dp = 0.dp,
     content: @Composable () -> Unit,
 ) {
     if (LocalUiStyle.current == UiStyle.MIUIX && enabled) {
+        val refreshState = top.yukonga.miuix.kmp.basic.rememberPullToRefreshState()
+        val circleSize = top.yukonga.miuix.kmp.basic.PullToRefreshDefaults.circleSize
+        // Miuix 0.9.5's header reserves circleSize + 36dp even with empty text;
+        // its ring is drawn at circleSize / 1.8. Recenter that ring within the
+        // whole gap. Beyond the threshold, header and ring stretch equally.
+        val indicatorShift = ((circleSize + 36.dp) * refreshState.visualProgress / 2f -
+            circleSize / 1.8f + indicatorContentInset / 2f).coerceAtLeast(0.dp)
         top.yukonga.miuix.kmp.basic.PullToRefresh(
             isRefreshing = refreshing,
             onRefresh = onRefresh,
             modifier = modifier,
-            contentPadding = PaddingValues(top = indicatorTop),
+            pullToRefreshState = refreshState,
+            contentPadding = PaddingValues(top = indicatorTop + indicatorShift),
             color = com.bond.mail.ui.components.mailLoadingIndicatorColor(),
             refreshTexts = listOf("", "", "", ""),
             content = content,
@@ -1224,7 +1235,8 @@ internal fun ElasticRefreshContainer(
             val indicatorModifier = Modifier.align(Alignment.TopCenter)
                     .padding(top = indicatorTop)
                     .offset {
-                        IntOffset(0, ((pullOffsetPx - with(density) { 28.dp.toPx() }) / 2f).coerceAtLeast(0f).roundToInt())
+                        IntOffset(0, ((pullOffsetPx + with(density) { (indicatorContentInset - 28.dp).toPx() }) / 2f)
+                            .coerceAtLeast(0f).roundToInt())
                     }
                     .graphicsLayer {
                         alpha = (pullOffsetPx / with(density) { 28.dp.toPx() }).coerceIn(0f, 1f)
