@@ -3,10 +3,12 @@ Requires Pillow. Run from the repository root on Windows (Microsoft YaHei fonts)
 """
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
+from generate_launcher_icons import render_art, SCALE as ICON_SCALE
 
 ROOT = Path(__file__).resolve().parents[1] / "app/src/main/res"
 SCALE = 3
 INK, SECONDARY, ACCENT = "#242039", "#817790", "#7658A6"
+LAUNCHER_ART = render_art().crop(tuple(v * ICON_SCALE for v in (18, 18, 90, 90)))
 
 def render(size, labels, target):
     w,h = size
@@ -20,9 +22,11 @@ def render(size, labels, target):
         font = ImageFont.truetype("C:/Windows/Fonts/"+("msyhbd.ttc" if bold else "msyh.ttc"),size*SCALE)
         d.text((x*SCALE,y*SCALE),value,font=font,fill=color)
     def envelope(x,y,size):
-        box((x,y,x+size,y+size),"#E6D8F6",8)
-        box((x+size*.16,y+size*.24,x+size*.84,y+size*.76),None,2,ACCENT)
-        line([(x+size*.18,y+size*.27),(x+size*.5,y+size*.53),(x+size*.82,y+size*.27)],ACCENT)
+        # Picker artwork shows M3: tint the shared launcher silhouette just like WidgetRenderer.
+        glyph = Image.new("RGBA", LAUNCHER_ART.size, ACCENT)
+        glyph.putalpha(LAUNCHER_ART.getchannel("A"))
+        glyph = glyph.resize((size*SCALE, size*SCALE), Image.Resampling.LANCZOS)
+        image.alpha_composite(glyph, (x*SCALE, y*SCALE))
     def action(x,y,plus=False):
         box((x-16,y-16,x+16,y+16),"#DECDF2",16)
         if plus:

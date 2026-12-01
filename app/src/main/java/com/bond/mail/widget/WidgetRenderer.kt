@@ -258,22 +258,21 @@ class WidgetRenderer(private val context: Context, private val strings: JsonStri
     }
 
     private fun mailIcon(p: Palette, style: UiStyle): Bitmap = Bitmap.createBitmap(80, 80, Bitmap.Config.ARGB_8888).apply {
-        val canvas = Canvas(this).apply { scale(2f,2f) }
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        if (style != UiStyle.MATERIAL3) {
-            paint.shader = LinearGradient(0f,0f,40f,40f, if (style == UiStyle.LIQUID_GLASS) 0x997BCFFF.toInt() else 0xFF479EFF.toInt(),
-                if (style == UiStyle.LIQUID_GLASS) 0x66377BDF else 0xFF245AFF.toInt(), Shader.TileMode.CLAMP)
-            canvas.drawRoundRect(RectF(1f,1f,39f,39f),9f,9f,paint)
-            paint.shader = null
-            if (style == UiStyle.LIQUID_GLASS) {
-                paint.color = 0xAAFFFFFF.toInt(); paint.strokeWidth = .8f; paint.style = Paint.Style.STROKE
-                canvas.drawRoundRect(RectF(1f,1f,39f,39f),9f,9f,paint)
-            }
+        val canvas = Canvas(this)
+        val themed = style == UiStyle.MATERIAL3
+        if (!themed) {
+            canvas.drawRoundRect(RectF(1f, 1f, 79f, 79f), 18f, 18f,
+                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE })
         }
-        paint.color = if (style == UiStyle.MATERIAL3) p.accent else android.graphics.Color.WHITE
-        paint.style = Paint.Style.STROKE; paint.strokeWidth = 2f; paint.strokeJoin = Paint.Join.ROUND
-        canvas.drawRoundRect(RectF(7f,10f,33f,30f),3f,3f,paint)
-        canvas.drawPath(android.graphics.Path().apply { moveTo(8f,12f); lineTo(20f,22f); lineTo(32f,12f) },paint)
+        val drawable = requireNotNull(context.getDrawable(if (themed)
+            R.drawable.bondmail_launcher_monochrome else R.drawable.bondmail_launcher_color)).mutate()
+        if (themed) drawable.setTint(p.accent)
+        // Match the launcher's visible 72/108 viewport, including the approved 12% inset.
+        // Both widget sizes and the live configuration preview use this same artwork.
+        canvas.scale(width / 72f, height / 72f)
+        canvas.translate(-18f, -18f)
+        drawable.setBounds(0, 0, 108, 108)
+        drawable.draw(canvas)
     }
 
     private fun avatar(p: Palette, style: UiStyle, mail: WidgetMail, large: Boolean): Bitmap = Bitmap.createBitmap(64,64,Bitmap.Config.ARGB_8888).apply {
