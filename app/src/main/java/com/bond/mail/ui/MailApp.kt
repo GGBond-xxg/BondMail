@@ -287,7 +287,6 @@ fun MailApp(
     var updateChecking by remember { mutableStateOf(false) }
     val alreadyLatestVersionMessage = tr("already_latest_version")
     val updateCheckFailedMessage = tr("update_check_failed")
-    val updateDownloadingMessage = tr("update_downloading")
     // SplashScreen's keep condition cancels the host view's pre-draw, so waiting for a completed
     // draw would deadlock until the Activity safety timeout. Layout does run underneath the splash:
     // release it only after MAIN has a real full-size layout, then the exit listener keeps the
@@ -580,7 +579,11 @@ fun MailApp(
                 Lifecycle.Event.ON_RESUME -> {
                     container.setAppForeground(true)
                     homeVm.onAppForegrounded()
-                    updateInstaller.installIfReady()
+                    if (updateInstaller.resumePermissionRequest() == AppUpdateInstaller.InstallState.INSTALL_LAUNCHED) {
+                        updatePromptStore.updateStarted()
+                        updateAvailableDot = false
+                        availableUpdate = null
+                    }
                     val grantedNow = hasNotificationPermission()
                     notificationPermissionGranted = grantedNow
                     if (grantedNow) {
@@ -764,12 +767,14 @@ fun MailApp(
     }
 
     fun cancelUpdatePrompt(update: AppUpdateInfo) {
+        updateInstaller.cancel()
         updatePromptStore.cancel(update)
         updateAvailableDot = true
         availableUpdate = null
     }
 
     fun ignoreUpdatePrompt(update: AppUpdateInfo) {
+        updateInstaller.cancel()
         updatePromptStore.ignore(update)
         updateAvailableDot = false
         availableUpdate = null
@@ -793,20 +798,6 @@ fun MailApp(
                 ).show()
             }
             updateChecking = false
-        }
-    }
-
-    fun openUpdateDownload(update: AppUpdateInfo) {
-        updatePromptStore.updateStarted()
-        updateAvailableDot = false
-        availableUpdate = null
-        if (updateInstaller.start(update)) {
-            Toast.makeText(context, updateDownloadingMessage, Toast.LENGTH_SHORT).show()
-            appScope.launch { updateInstaller.awaitAndInstall() }
-        } else {
-            runCatching {
-                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(update.releasePageUrl)))
-            }
         }
     }
 
@@ -1388,50 +1379,20 @@ fun MailApp(
                     (currentRoute == MAIN || currentRoute == ABOUT) &&
                         !showPermissionGuide && !composeVisible
                 }?.let { update ->
-                    AlertDialog(
-                        onDismissRequest = { cancelUpdatePrompt(update) },
-                        title = { Text(tr("update_available_title")) },
-                        text = {
-                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Text(
-                                    tr(
-                                        "update_available_body",
-                                        BuildConfig.VERSION_NAME,
-                                        update.version,
-                                    ),
-                                )
-                                if (update.releaseNotes.isNotBlank()) {
-                                    HorizontalDivider()
-                                    Text(
-                                        text = update.releaseNotes,
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .heightIn(max = 260.dp)
-                                            .verticalScroll(rememberScrollState()),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                            }
+                    com.bond.mail.ui.components.UpdatePromptDialog(
+                        update = update,
+                        installer = updateInstaller,
+                        onCancel = { cancelUpdatePrompt(update) },
+                        onIgnore = { ignoreUpdatePrompt(update) },
+                        onDownloadStarted = {
+                            // Keep metadata so the same progress dialog can resume after recreation.
+                            updatePromptStore.cancel(update)
+                            updateAvailableDot = true
                         },
-                        confirmButton = {
-                            BondTextAction(
-                                text = tr("update_now"),
-                                primary = true,
-                                onClick = { openUpdateDownload(update) },
-                            )
-                        },
-                        dismissButton = {
-                            BondTextAction(
-                                text = tr("update_cancel"),
-                                onClick = { cancelUpdatePrompt(update) },
-                            )
-                        },
-                        neutralButton = {
-                            BondTextAction(
-                                text = tr("ignore_update"),
-                                onClick = { ignoreUpdatePrompt(update) },
-                            )
+                        onInstallLaunched = {
+                            updatePromptStore.updateStarted()
+                            updateAvailableDot = false
+                            availableUpdate = null
                         },
                     )
                 }

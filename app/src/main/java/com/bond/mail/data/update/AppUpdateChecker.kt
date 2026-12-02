@@ -140,7 +140,7 @@ class AppUpdateChecker {
             .trim()
             .take(MAX_RELEASE_NOTES_LENGTH)
 
-        private const val MAX_RELEASE_NOTES_LENGTH = 1_600
+        private const val MAX_RELEASE_NOTES_LENGTH = 16_000
     }
 }
 
@@ -151,6 +151,7 @@ class UpdatePromptStore(context: Context) {
     fun pendingUpdate(): AppUpdateInfo? {
         val version = preferences.getString(KEY_PENDING_VERSION, null)?.takeIf(String::isNotBlank)
             ?: return null
+        if (!AppUpdateChecker.isVersionNewer(version, BuildConfig.VERSION_NAME)) return null
         if (preferences.getString(KEY_IGNORED_VERSION, null) == version) return null
         return AppUpdateInfo(
             version = version,

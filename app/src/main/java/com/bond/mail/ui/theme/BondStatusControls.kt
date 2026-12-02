@@ -26,6 +26,14 @@ internal fun BondLinearProgressIndicator(modifier: Modifier = Modifier) {
 }
 
 @Composable
+internal fun BondLinearProgressIndicator(progress: Float, modifier: Modifier = Modifier) {
+    val bounded = progress.coerceIn(0f, 1f)
+    if (LocalUiStyle.current == UiStyle.MIUIX) top.yukonga.miuix.kmp.basic.LinearProgressIndicator(
+        modifier = modifier, progress = bounded,
+    ) else androidx.compose.material3.LinearProgressIndicator(progress = { bounded }, modifier = modifier)
+}
+
+@Composable
 internal fun BondRadioButton(selected: Boolean, onClick: (() -> Unit)?, modifier: Modifier = Modifier, enabled: Boolean = true) {
     if (LocalUiStyle.current == UiStyle.MIUIX) top.yukonga.miuix.kmp.basic.RadioButton(selected, onClick, modifier, enabled = enabled)
     else androidx.compose.material3.RadioButton(selected, onClick, modifier, enabled = enabled)

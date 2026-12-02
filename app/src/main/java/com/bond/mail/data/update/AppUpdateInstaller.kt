@@ -7,15 +7,15 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.Settings
-import kotlinx.coroutines.delay
 
-/** Downloads a release APK through Android's visible download service and opens the installer. */
+/** Persistent system download with progress for the in-app update prompt. */
 class AppUpdateInstaller(private val context: Context) {
     private val manager = context.getSystemService(DownloadManager::class.java)
     private val preferences = context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
 
     fun start(update: AppUpdateInfo): Boolean {
         if (!update.downloadUrl.substringBefore('?').endsWith(".apk", ignoreCase = true)) return false
+        cancel()
         val fileName = "BondMail-v${update.version}-${System.currentTimeMillis()}.apk"
         val request = DownloadManager.Request(Uri.parse(update.downloadUrl))
             .setTitle("BondMail v${update.version}")
@@ -32,29 +32,59 @@ class AppUpdateInstaller(private val context: Context) {
         val id = runCatching { manager.enqueue(request) }.getOrNull() ?: return false
         preferences.edit()
             .putLong(KEY_DOWNLOAD_ID, id)
+            .putString(KEY_VERSION, update.version)
             .remove(KEY_PERMISSION_REQUESTED)
             .apply()
         return true
     }
 
-    suspend fun awaitAndInstall() {
-        repeat(MAX_POLLS) {
-            when (installIfReady()) {
-                InstallState.PENDING -> delay(POLL_INTERVAL_MS)
-                InstallState.FAILED,
-                InstallState.INSTALL_LAUNCHED,
-                InstallState.PERMISSION_REQUIRED,
-                InstallState.NONE,
-                -> return
-            }
+    data class DownloadSnapshot(
+        val status: DownloadStatus = DownloadStatus.NONE,
+        val progress: Int? = null,
+    )
+
+    enum class DownloadStatus { NONE, DOWNLOADING, READY, FAILED }
+
+    fun snapshot(version: String): DownloadSnapshot {
+        if (preferences.getString(KEY_VERSION, null) != version) return DownloadSnapshot()
+        val id = preferences.getLong(KEY_DOWNLOAD_ID, -1L)
+        if (id < 0) return DownloadSnapshot()
+        return runCatching {
+            manager.query(DownloadManager.Query().setFilterById(id))?.use { cursor ->
+                if (!cursor.moveToFirst()) return@use DownloadSnapshot(DownloadStatus.FAILED)
+                val received = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
+                val total = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES))
+                val percent = if (total > 0) ((received.coerceAtLeast(0) * 100 / total).coerceIn(0, 100)).toInt() else null
+                when (cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))) {
+                    DownloadManager.STATUS_SUCCESSFUL -> DownloadSnapshot(DownloadStatus.READY, 100)
+                    DownloadManager.STATUS_FAILED -> DownloadSnapshot(DownloadStatus.FAILED)
+                    else -> DownloadSnapshot(DownloadStatus.DOWNLOADING, percent)
+                }
+            } ?: DownloadSnapshot(DownloadStatus.FAILED)
+        }.getOrElse { DownloadSnapshot(DownloadStatus.FAILED) }
+    }
+
+    fun cancel() {
+        val id = preferences.getLong(KEY_DOWNLOAD_ID, -1L)
+        if (id >= 0) runCatching { manager.remove(id) }
+        clear()
+    }
+
+    /** Only auto-resume an install explicitly requested before visiting system permission settings. */
+    fun resumePermissionRequest(): InstallState {
+        if (!preferences.getBoolean(KEY_PERMISSION_REQUESTED, false)) return InstallState.NONE
+        if (!context.packageManager.canRequestPackageInstalls()) {
+            preferences.edit().remove(KEY_PERMISSION_REQUESTED).apply()
+            return InstallState.PERMISSION_REQUIRED
         }
+        return installIfReady()
     }
 
     fun installIfReady(): InstallState {
         val id = preferences.getLong(KEY_DOWNLOAD_ID, -1L).takeIf { it >= 0L }
             ?: return InstallState.NONE
         manager.query(DownloadManager.Query().setFilterById(id))?.use { cursor ->
-            if (!cursor.moveToFirst()) return InstallState.PENDING
+            if (!cursor.moveToFirst()) return InstallState.FAILED
             return when (cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))) {
                 DownloadManager.STATUS_SUCCESSFUL -> installDownloaded(id)
                 DownloadManager.STATUS_FAILED -> {
@@ -73,12 +103,16 @@ class AppUpdateInstaller(private val context: Context) {
         ) {
             if (!preferences.getBoolean(KEY_PERMISSION_REQUESTED, false)) {
                 preferences.edit().putBoolean(KEY_PERMISSION_REQUESTED, true).apply()
-                context.startActivity(
+                val opened = runCatching { context.startActivity(
                     Intent(
                         Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                         Uri.parse("package:${context.packageName}"),
                     ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                )
+                ) }.isSuccess
+                if (!opened) {
+                    preferences.edit().remove(KEY_PERMISSION_REQUESTED).apply()
+                    return InstallState.FAILED
+                }
             }
             return InstallState.PERMISSION_REQUIRED
         }
@@ -89,10 +123,11 @@ class AppUpdateInstaller(private val context: Context) {
         }
         return runCatching {
             context.startActivity(install)
-            clear()
+            // Keep the downloaded APK available if the user backs out of the system installer.
+            preferences.edit().remove(KEY_PERMISSION_REQUESTED).apply()
             InstallState.INSTALL_LAUNCHED
         }.getOrElse {
-            clear()
+            preferences.edit().remove(KEY_PERMISSION_REQUESTED).apply()
             InstallState.FAILED
         }
     }
@@ -100,6 +135,7 @@ class AppUpdateInstaller(private val context: Context) {
     private fun clear() {
         preferences.edit()
             .remove(KEY_DOWNLOAD_ID)
+            .remove(KEY_VERSION)
             .remove(KEY_PERMISSION_REQUESTED)
             .apply()
     }
@@ -109,9 +145,8 @@ class AppUpdateInstaller(private val context: Context) {
     private companion object {
         private const val PREFERENCES_NAME = "bond_mail_update_download"
         private const val KEY_DOWNLOAD_ID = "download_id"
+        private const val KEY_VERSION = "version"
         private const val KEY_PERMISSION_REQUESTED = "permission_requested"
         private const val APK_MIME_TYPE = "application/vnd.android.package-archive"
-        private const val POLL_INTERVAL_MS = 1_000L
-        private const val MAX_POLLS = 15 * 60
     }
 }
