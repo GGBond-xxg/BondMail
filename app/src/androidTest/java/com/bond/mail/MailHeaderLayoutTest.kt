@@ -32,7 +32,6 @@ import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
-import java.util.concurrent.atomic.AtomicBoolean
 
 @RunWith(AndroidJUnit4::class)
 class MailHeaderLayoutTest {
@@ -49,7 +48,6 @@ class MailHeaderLayoutTest {
         ))
         val largeText = mutableStateOf(false)
         val theme = mutableStateOf(ThemeMode.LIGHT)
-        val clicked = AtomicBoolean(false)
         var density = 1f
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             var installed = false
@@ -67,8 +65,7 @@ class MailHeaderLayoutTest {
                         JsonStringsProvider("zh") {
                             Column(Modifier.fillMaxSize().background(MaterialTheme.bondSurfaces.page)
                                 .statusBarsPadding().padding(horizontal = 12.dp, vertical = 24.dp)) {
-                                MailInformationHeader(header.value, rememberMailHeaderLayout(header.value.subject),
-                                    onAttachmentsClick = { clicked.set(true) })
+                                MailInformationHeader(header.value, rememberMailHeaderLayout(header.value.subject))
                                 Column(Modifier.fillMaxWidth().background(MaterialTheme.bondSurfaces.content).padding(24.dp)) {
                                     Text("众安银行", fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurface)
                                     Spacer(Modifier.height(40.dp))
@@ -91,12 +88,13 @@ class MailHeaderLayoutTest {
             device.takeScreenshot(File(instrumentation.targetContext.getExternalFilesDir(null), "mail-header-light.png"))
 
             scenario.onActivity { header.value = header.value.copy(attachments = listOf(MailAttachmentInfo("statement.pdf"))) }
-            assertTrue(device.wait(Until.hasObject(By.desc("附件")), 5000))
+            instrumentation.waitForIdleSync()
+            device.waitForIdle()
+            assertFalse("Attachments no longer occupy the header", device.hasObject(By.desc("附件")))
             val after = device.findObject(By.text("10:13 AM")).visibleBounds
             assertEquals("Loading attachment metadata must not shift the date", before, after)
-            device.findObject(By.desc("附件")).click()
-            instrumentation.waitForIdleSync()
-            assertTrue(clicked.get())
+            assertEquals("Attachment metadata must not add bottom whitespace", body,
+                device.findObject(By.text("众安银行")).visibleBounds)
 
             scenario.onActivity { largeText.value = true; theme.value = ThemeMode.DARK }
             device.waitForIdle()

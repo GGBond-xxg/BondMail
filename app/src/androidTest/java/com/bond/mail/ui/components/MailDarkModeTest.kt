@@ -187,7 +187,7 @@ class MailDarkModeTest {
     }
     private fun adapt(view: WebView) {
         val done = CountDownLatch(1)
-        instrumentation.runOnMainSync { view.applyMailDarkMode { done.countDown() } }
+        instrumentation.runOnMainSync { view.applyMailPresentation { done.countDown() } }
         assertTrue(done.await(10, TimeUnit.SECONDS))
     }
     private fun evaluate(view: WebView, script: String): JSONArray {

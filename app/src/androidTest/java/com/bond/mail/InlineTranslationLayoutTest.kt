@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.AttachFile
 import com.bond.mail.ui.screens.MessageFloatingIconAction
 import com.bond.mail.ui.screens.VerificationCodeAction
 import com.bond.mail.data.db.MessageEntity
@@ -47,6 +48,7 @@ class InlineTranslationLayoutTest {
         val visible = mutableStateOf(true)
         val zoomed = mutableStateOf(true)
         val imagesPending = mutableStateOf(true)
+        val attachmentPending = mutableStateOf(true)
         val copyFeedback = mutableStateOf<String?>(null)
         val context = instrumentation.targetContext
         val container = (context.applicationContext as MailApplication).container
@@ -83,6 +85,10 @@ class InlineTranslationLayoutTest {
                                     MessageTranslationActions(state, true,
                                         Modifier.align(Alignment.BottomCenter).widthIn(max = com.bond.mail.ui.theme.BottomDockDefaults.MaxWidth).navigationBarsPadding().padding(start = 12.dp, end = 12.dp, bottom = bottom),
                                         feedback = copyFeedback.value,
+                                        attachmentAction = if (attachmentPending.value) { {
+                                            MessageFloatingIconAction(Icons.Default.AttachFile, "Download attachments",
+                                                onClick = { attachmentPending.value = false })
+                                        } } else null,
                                         extraAction = if (imagesPending.value) { {
                                             MessageFloatingIconAction(Icons.Default.Image, "Load images", onClick = { imagesPending.value = false })
                                         } } else null,
@@ -123,9 +129,17 @@ class InlineTranslationLayoutTest {
             assertTrue("Zoom reset is above the action row", reset.visibleBounds.bottom < copyBounds.top)
             assertEquals("Zoom reset stays at the right", initial.centerX(), reset.visibleBounds.centerX())
             val images = device.findObject(By.desc("Load images"))
-            assertEquals("Images share the lower row", initial.centerY(), images.visibleBounds.centerY())
+            assertEquals("Images share the upper row", reset.visibleBounds.centerY(), images.visibleBounds.centerY())
             assertTrue("Images stay left of translation actions", images.visibleBounds.right < original.visibleBounds.left)
+            val attachment = device.findObject(By.desc("Download attachments"))
+            assertEquals("Attachments share the lower row", initial.centerY(), attachment.visibleBounds.centerY())
+            assertTrue("Attachments stay at the leading edge", attachment.visibleBounds.right < original.visibleBounds.left)
             device.takeScreenshot(File(context.getExternalFilesDir(null), "reader-actions-two-rows.png"))
+            attachment.click()
+            assertTrue(device.wait(Until.gone(By.desc("Download attachments")), 3000))
+            assertFalse(attachmentPending.value)
+            assertEquals(copyBounds, device.findObject(By.desc("复制验证码")).visibleBounds)
+            assertEquals(initial, device.findObject(By.desc("翻译邮件")).visibleBounds)
             images.click()
             assertTrue(device.wait(Until.gone(By.desc("Load images")), 3000))
             assertFalse(imagesPending.value)
