@@ -13,6 +13,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.bond.mail.ui.motion.BondMotionEasing
 import com.bond.mail.ui.motion.bondMotionEnabled
+import com.bond.mail.data.settings.UiStyle
+import com.bond.mail.ui.theme.LocalUiStyle
 
 /** Shared geometry for message, contact, settings and search-result groups. */
 internal object MailContentDefaults {
@@ -57,9 +59,8 @@ internal object MailContentDefaults {
     }
 
     /**
-     * Gmail changes a selected middle row into an independent rounded surface. BondMail keeps that
-     * geometry but morphs the corners rather than snapping them, then returns to the row's original
-     * first/middle/last shape when selection is cleared.
+     * Material 3 morphs selected rows into independent rounded surfaces. MIUIX and Glass
+     * keep the first/middle/last group outline when selected; only their selection fill changes.
      */
     @Composable
     fun animatedItemShape(
@@ -68,7 +69,8 @@ internal object MailContentDefaults {
         selected: Boolean,
     ): Shape {
         val base = itemCorners(index, itemCount)
-        val target = if (selected) {
+        val style = LocalUiStyle.current
+        val target = if (selected && style == UiStyle.MATERIAL3) {
             ItemCorners(SelectedCorner, SelectedCorner, SelectedCorner, SelectedCorner)
         } else {
             base
@@ -82,7 +84,7 @@ internal object MailContentDefaults {
         val topEnd by animateDpAsState(target.topEnd, spec, label = "group-top-end")
         val bottomStart by animateDpAsState(target.bottomStart, spec, label = "group-bottom-start")
         val bottomEnd by animateDpAsState(target.bottomEnd, spec, label = "group-bottom-end")
-        if (com.bond.mail.ui.theme.LocalUiStyle.current == com.bond.mail.data.settings.UiStyle.MIUIX) {
+        if (style == UiStyle.MIUIX) {
             return MiuixGroupShape(topStart, topEnd, bottomStart, bottomEnd)
         }
         return RoundedCornerShape(

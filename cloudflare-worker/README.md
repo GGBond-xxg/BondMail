@@ -1,7 +1,7 @@
 # BondMail Cloudflare Push
 
 BondMail 的可自部署 FCM 调度服务。Cloudflare Cron 按用户选择的频率向 Android
-发送高优先级数据消息，应用收到后直接连接邮箱服务器同步邮件；Worker 不接触邮箱账号、
+发送 NORMAL 优先级数据消息，应用收到后直接连接邮箱服务器同步邮件；Worker 不接触邮箱账号、
 OAuth Token 或邮件正文。
 
 独立仓库：<https://github.com/GGBond-xxg/BondMail-Cloudflare-Push>
@@ -30,7 +30,7 @@ CF FCM 是可选功能。应用中不填写域名和密钥时，BondMail 仍可�
 
 ## 部署
 
-安装 Node.js 20 或更高版本，然后执行：
+安装 Node.js 22.13 或更高版本，然后执行：
 
 ```sh
 npm ci
@@ -83,6 +83,33 @@ npm run deploy
 - `GET /v1/client-config`：验证 `X-BondMail-Push-Key` 后返回 Firebase 客户端配置。
 - `POST /v1/devices/register`：注册或更新当前设备。
 - `POST /v1/devices/unregister`：按安装 Secret 删除当前设备。
+
+## 免费套餐与 CPU 优化
+
+Workers Free 的 CPU 限制为每次调用 10 ms；“过去 24 小时达到 CPU 限制”的邮件
+是账户级统计，不等于耗尽每天的 CPU 总额度。应在对应 Worker 的指标中查看
+“已超出 CPU 时间限制”和 CPU P99，不能仅按调用次数判断告警来源。
+具体额度以 [Cloudflare 官方说明](https://developers.cloudflare.com/workers/platform/limits/) 为准。
+
+- 同一运行实例缓存服务账号解析结果、导入后的 RSA 私钥、访问密钥摘要和有效的
+  Google Access Token。并发到期的设备共享一次令牌刷新；刷新失败后可以重试，
+  绑定的 Secret 改变后不会复用旧配置的缓存。缓存不写入 D1 或日志。
+- 每小时清理一次超过 30 天未注册的设备，清理语句由每天 1,440 次降为 24 次。
+  每分钟的到期查询仍排除过期设备，授权撤销和设备过期不依赖清理完成。
+- 注册信息不变时保留原来的推送时间，避免每次打开应用都提前触发推送。
+- 每分钟最多处理 40 台到期设备，为 OAuth 请求留出免费套餐子请求余量；
+  其余设备按到期时间在后续分钟继续处理。大量设备同时到期时可能延迟。
+- 保留每分钟 Cron 和用户选择的同步周期。缓存随实例回收而消失，无法保证每次
+  冷启动都低于 10 ms；上线后仍需核对真实 CPU 指标。
+
+验证（使用本地 SQLite 和测试生成的 RSA 密钥，不访问真实 Firebase 或远程 D1）：
+
+```sh
+npm test
+npx wrangler deploy --dry-run
+```
+
+更新前确认远程 D1 已应用全部 `migrations`，尤其是 `0003_last_registered_at.sql`。
 
 ## License
 

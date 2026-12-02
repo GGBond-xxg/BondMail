@@ -2,10 +2,12 @@ const FCM_SCOPE = "https://www.googleapis.com/auth/firebase.messaging";
 const FCM_TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token";
 const PUSH_ACCESS_KEY_HEADER = "X-BondMail-Push-Key";
 const ALLOWED_INTERVALS = new Set([1, 5, 10, 15, 30, 60]);
-const MAX_DUE_DEVICES_PER_TICK = 50;
+// Leave room below the Free plan's 50 external subrequests for OAuth and redirects.
+const MAX_DUE_DEVICES_PER_TICK = 40;
 const STALE_DEVICE_SECONDS = 30 * 24 * 60 * 60;
 
-let cachedGoogleAccessToken = null;
+let cachedServiceAccount = null;
+let cachedAccessKeyHash = null;
 
 export default {
   async fetch(request, env) {
@@ -30,8 +32,8 @@ export default {
     return json({ ok: false, error: "not_found" }, 404);
   },
 
-  async scheduled(_controller, env, ctx) {
-    ctx.waitUntil(sendScheduledSyncs(env));
+  async scheduled(controller, env, ctx) {
+    ctx.waitUntil(sendScheduledSyncs(env, controller.scheduledTime));
   },
 };
 
@@ -105,7 +107,7 @@ async function registerDevice(request, env) {
 
   const now = unixSeconds();
   const nextSyncAt = now + Math.min(intervalMinutes * 60, 30);
-  await env.DB.batch([
+  const results = await env.DB.batch([
     env.DB.prepare(
       "DELETE FROM devices WHERE fcm_token = ?1 AND installation_id <> ?2",
     ).bind(fcmToken, installationId),
@@ -119,11 +121,19 @@ async function registerDevice(request, env) {
          fcm_token = excluded.fcm_token,
          interval_minutes = excluded.interval_minutes,
          enabled = excluded.enabled,
-         next_sync_at = MIN(devices.next_sync_at, excluded.next_sync_at),
+         next_sync_at = CASE
+           WHEN devices.fcm_token <> excluded.fcm_token
+             OR devices.interval_minutes <> excluded.interval_minutes
+             OR devices.enabled <> excluded.enabled
+             OR devices.access_key_hash IS NOT excluded.access_key_hash
+           THEN excluded.next_sync_at
+           ELSE devices.next_sync_at
+         END,
          app_version = excluded.app_version,
          access_key_hash = excluded.access_key_hash,
          last_registered_at = excluded.last_registered_at,
-         updated_at = excluded.updated_at`,
+         updated_at = excluded.updated_at
+       RETURNING next_sync_at`,
     ).bind(
       installationId,
       secretHash,
@@ -137,7 +147,7 @@ async function registerDevice(request, env) {
     ),
   ]);
 
-  return json({ ok: true, nextSyncAt });
+  return json({ ok: true, nextSyncAt: results[1].results[0].next_sync_at });
 }
 
 async function unregisterDevice(request, env) {
@@ -157,15 +167,19 @@ async function unregisterDevice(request, env) {
   return json({ ok: true, removed: result.meta.changes > 0 });
 }
 
-async function sendScheduledSyncs(env) {
+async function sendScheduledSyncs(env, scheduledTime) {
   const now = unixSeconds();
-  const staleResult = await env.DB.prepare(
-    "DELETE FROM devices WHERE last_registered_at < ?1",
-  ).bind(now - STALE_DEVICE_SECONDS).run();
-  if (Number(staleResult.meta?.changes || 0) > 0) {
-    console.log("Removed stale FCM device registrations", {
-      count: staleResult.meta.changes,
-    });
+  // Cleanup once per hour, based on the trigger time (not an unreliable isolate cache).
+  // The due query also excludes stale rows, so cleanup timing cannot extend their access.
+  if (Math.floor((scheduledTime ?? Date.now()) / 60000) % 60 === 0) {
+    const staleResult = await env.DB.prepare(
+      "DELETE FROM devices WHERE last_registered_at < ?1",
+    ).bind(now - STALE_DEVICE_SECONDS).run();
+    if (Number(staleResult.meta?.changes || 0) > 0) {
+      console.log("Removed stale FCM device registrations", {
+        count: staleResult.meta.changes,
+      });
+    }
   }
 
   const accessKeyHash = await configuredAccessKeyHash(env);
@@ -175,9 +189,10 @@ async function sendScheduledSyncs(env) {
       WHERE access_key_hash = ?1
         AND enabled = 1
         AND next_sync_at <= ?2
+        AND last_registered_at >= ?4
       ORDER BY next_sync_at ASC
       LIMIT ?3`,
-  ).bind(accessKeyHash, now, MAX_DUE_DEVICES_PER_TICK).all();
+  ).bind(accessKeyHash, now, MAX_DUE_DEVICES_PER_TICK, now - STALE_DEVICE_SECONDS).all();
 
   await Promise.all((due.results || []).map((device) => sendToDevice(env, device, now)));
 }
@@ -254,7 +269,10 @@ async function sendFcmSync(env, fcmToken, sentAt) {
     },
   );
 
-  if (response.ok) return;
+  if (response.ok) {
+    await response.body?.cancel();
+    return;
+  }
 
   const payload = await response.text();
   if (
@@ -269,10 +287,18 @@ async function sendFcmSync(env, fcmToken, sentAt) {
 
 async function googleAccessToken(credentials) {
   const now = unixSeconds();
-  if (cachedGoogleAccessToken && cachedGoogleAccessToken.expiresAt > now + 120) {
-    return cachedGoogleAccessToken.value;
+  if (credentials.accessToken && credentials.accessToken.expiresAt > now + 120) {
+    return credentials.accessToken.value;
   }
+  // Every device in a cold/expired batch must share the same signing/token request.
+  if (!credentials.pendingAccessToken) {
+    credentials.pendingAccessToken = refreshGoogleAccessToken(credentials, now)
+      .finally(() => { credentials.pendingAccessToken = null; });
+  }
+  return credentials.pendingAccessToken;
+}
 
+async function refreshGoogleAccessToken(credentials, now) {
   const header = base64UrlJson({ alg: "RS256", typ: "JWT" });
   const claims = base64UrlJson({
     iss: credentials.client_email,
@@ -282,7 +308,7 @@ async function googleAccessToken(credentials) {
     exp: now + 3600,
   });
   const unsignedJwt = `${header}.${claims}`;
-  const privateKey = await importPrivateKey(credentials.private_key);
+  const privateKey = await serviceAccountPrivateKey(credentials);
   const signature = await crypto.subtle.sign(
     "RSASSA-PKCS1-v1_5",
     privateKey,
@@ -315,20 +341,32 @@ async function googleAccessToken(credentials) {
     );
   }
 
-  cachedGoogleAccessToken = {
+  credentials.accessToken = {
     value: payload.access_token,
     expiresAt: now + Number(payload.expires_in || 3600),
   };
-  return cachedGoogleAccessToken.value;
+  return credentials.accessToken.value;
 }
 
 function parseServiceAccount(raw) {
   if (!raw) throw new Error("FIREBASE_SERVICE_ACCOUNT_JSON is not configured");
+  if (cachedServiceAccount?.raw === raw) return cachedServiceAccount.value;
   const value = JSON.parse(raw);
   if (!value.project_id || !value.client_email || !value.private_key) {
     throw new Error("Firebase service account JSON is incomplete");
   }
+  cachedServiceAccount = { raw, value };
   return value;
+}
+
+async function serviceAccountPrivateKey(credentials) {
+  if (!credentials.signingKey) {
+    credentials.signingKey = importPrivateKey(credentials.private_key).catch((error) => {
+      credentials.signingKey = null;
+      throw error;
+    });
+  }
+  return credentials.signingKey;
 }
 
 function parseFirebaseClientConfig(raw) {
@@ -392,7 +430,10 @@ function unixSeconds() {
 async function configuredAccessKeyHash(env) {
   const value = normalizedString(env.pwd, 512);
   if (!value) throw new Error("Cloudflare secret binding pwd is not configured");
-  return sha256Hex(value);
+  if (cachedAccessKeyHash?.value !== value) {
+    cachedAccessKeyHash = { value, hash: sha256Hex(value) };
+  }
+  return cachedAccessKeyHash.hash;
 }
 
 async function hasValidPushAccessKey(request, env, configuredHash = null) {

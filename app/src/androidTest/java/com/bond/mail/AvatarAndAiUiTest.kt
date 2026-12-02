@@ -17,7 +17,7 @@ import androidx.test.uiautomator.Until
 import com.bond.mail.data.ai.*
 import com.bond.mail.data.security.CredentialStore
 import com.bond.mail.data.settings.*
-import com.bond.mail.ui.DrawerAllMailboxesRow
+import com.bond.mail.ui.AllMailboxesRow
 import com.bond.mail.ui.components.*
 import com.bond.mail.ui.i18n.JsonStringsProvider
 import com.bond.mail.ui.screens.ContactItem
@@ -59,7 +59,6 @@ class AvatarAndAiUiTest {
 
     @Test fun contactsHeaderSearchAndCloseInsetsAcrossStyles() {
         val container = (context.applicationContext as MailApplication).container
-        var drawerOpens = 0
         var composeOpens = 0
         launchScenario().use { scenario ->
             waitForContent(scenario)
@@ -72,16 +71,15 @@ class AvatarAndAiUiTest {
                         BondMailTheme(settings) { JsonStringsProvider("en") {
                             com.bond.mail.ui.screens.ContactsScreen(
                                 container, settings, onCompose = { composeOpens++ },
-                                onOpenDrawer = { drawerOpens++ }, chromeVisible = chromeVisible,
+                                chromeVisible = chromeVisible,
                                 onChromeVisibilityChanged = { chromeVisible = it },
                             )
                         } }
                     }
                 } }
                 settle()
-                assertTrue(device.wait(Until.hasObject(By.desc("Open navigation menu")), 7000))
-                click("Open navigation menu", description = true)
-                assertEquals(style.ordinal + 1, drawerOpens)
+                assertTrue(device.wait(Until.hasObject(By.desc("Search Contacts")), 7000))
+                assertFalse(device.hasObject(By.desc("Open navigation menu")))
                 screenshot("contacts-header-${style.name}")
                 click("Add Contact", description = true)
                 assertTrue(device.wait(Until.hasObject(By.text("Contact Name")), 5000))
@@ -283,7 +281,7 @@ class AvatarAndAiUiTest {
             scenario.onActivity { activity -> activity.setContent {
                 BondMailTheme(AppSettings()) { JsonStringsProvider("en") {
                     Column(Modifier.fillMaxSize().statusBarsPadding()) {
-                        DrawerAllMailboxesRow(selected.value, expanded.value, expandable.value,
+                        AllMailboxesRow(selected.value, expanded.value, expandable.value,
                             onSelect = { selections++; selected.value = true },
                             onToggleExpanded = { toggles++; expanded.value = !expanded.value })
                     }

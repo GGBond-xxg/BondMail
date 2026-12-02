@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.KeyboardActions
@@ -77,7 +79,6 @@ import com.bond.mail.data.settings.UiStyle
 import com.bond.mail.ui.i18n.LocalJsonStrings
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import top.yukonga.miuix.kmp.basic.IconButton as MiuixIconButton
-import top.yukonga.miuix.kmp.basic.SmallTopAppBar as MiuixSmallTopAppBar
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
 import top.yukonga.miuix.kmp.basic.TextButton as MiuixTextButton
 import top.yukonga.miuix.kmp.basic.TextField as MiuixTextField
@@ -94,14 +95,15 @@ import kotlinx.coroutines.delay
 fun BondTopAppBar(
     title: String,
     modifier: Modifier = Modifier,
-    containerColor: Color = MaterialTheme.bondSurfaces.page,
+    containerColor: Color = MaterialTheme.bondSurfaces.chrome,
     navigationIcon: @Composable () -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     when (LocalUiStyle.current) {
         UiStyle.LIQUID_GLASS -> GlassTopAppBar(title, modifier, navigationIcon, actions)
         UiStyle.MATERIAL3 -> TopAppBar(
-            title = { Text(title) },
+            title = { Text(title, modifier = Modifier.offset(x = (-8).dp), color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
             modifier = modifier,
             navigationIcon = navigationIcon,
             actions = actions,
@@ -111,13 +113,17 @@ fun BondTopAppBar(
             ),
         )
 
-        UiStyle.MIUIX -> MiuixSmallTopAppBar(
-            title = title,
-            modifier = modifier,
-            color = MiuixTheme.colorScheme.background,
-            navigationIcon = navigationIcon,
-            actions = actions,
-        )
+        UiStyle.MIUIX -> Row(
+            modifier.fillMaxWidth().background(containerColor).statusBarsPadding()
+                .height(64.dp).padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { navigationIcon() }
+            Text(title, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.headlineSmall, maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            actions()
+        }
     }
 }
 

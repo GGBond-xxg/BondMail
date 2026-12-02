@@ -104,14 +104,19 @@ internal fun GlassSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, m
     )
 }
 
+internal object GlassTopBarDefaults {
+    // Glass controls have visible circular edges, so titles need space beyond the touch target.
+    val TitleSpacing = 12.dp
+}
+
 @Composable
 internal fun GlassTopAppBar(title: String, modifier: Modifier, navigationIcon: @Composable () -> Unit, actions: @Composable RowScope.() -> Unit) {
     Row(
         modifier.fillMaxWidth().statusBarsPadding().heightIn(min = 60.dp).padding(horizontal = 8.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         navigationIcon()
-        Text(title, Modifier.weight(1f).padding(horizontal = 4.dp), style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        Text(title, Modifier.weight(1f).padding(horizontal = GlassTopBarDefaults.TitleSpacing), style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         actions()
     }
 }

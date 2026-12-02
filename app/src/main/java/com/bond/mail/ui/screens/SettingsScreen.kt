@@ -20,6 +20,12 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.material.icons.filled.Add
+import com.bond.mail.ui.motion.animateChromeOffset
+import com.bond.mail.ui.components.TopActionButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -111,6 +117,7 @@ import com.bond.mail.ui.theme.LocalUiStyle
 import com.bond.mail.ui.theme.MiuixActionSetting
 import com.bond.mail.ui.theme.MiuixDropdownSetting
 import com.bond.mail.ui.theme.MiuixPermissionSetting
+import com.bond.mail.ui.components.MainPageTopBar
 import com.bond.mail.ui.components.GroupedContentColumn
 import com.bond.mail.ui.components.GroupedContentScope
 import com.bond.mail.ui.theme.MiuixSectionTitle
@@ -121,6 +128,8 @@ import com.bond.mail.ui.theme.MiuixSwitchSetting
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel,
+    accountsContent: @Composable () -> Unit,
+    onAddAccount: () -> Unit,
     notificationPermissionGranted: Boolean,
     onOpenNotificationSettings: () -> Unit,
     onOpenBackgroundSettings: () -> Unit,
@@ -194,311 +203,310 @@ fun SettingsScreen(
         enabled = chromeControllerEnabled,
     )
 
-    LazyColumn(
-        state = listState,
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.bondSurfaces.page)
-            .statusBarsPadding(),
-        contentPadding = PaddingValues(
-            start = 16.dp,
-            end = 16.dp,
-            top = 18.dp,
-            bottom = listBottomContentPadding,
-        ),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        item {
-            Column(
-                modifier = Modifier
-                    .padding(horizontal = 4.dp, vertical = 4.dp)
-                    .bondStaggeredEntrance(entranceState, index = 0),
-            ) {
-                Text(
-                    text = tr("settings"),
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
-                )
-                Text(
-                    text = tr("settings_subtitle"),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
+    val topChromeHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 68.dp
+    val topChromeOffset = animateChromeOffset(chromeVisible, -topChromeHeight, "settings-top-chrome-slide")
+    Box(Modifier.fillMaxSize().background(MaterialTheme.bondSurfaces.page)) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = topChromeHeight + 6.dp,
+                bottom = listBottomContentPadding,
+            ),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item(key = "mail-accounts-title") { SectionTitle(tr("mail_accounts")) }
+            item(key = "mail-accounts") {
+                SettingsGroup { item { accountsContent() } }
             }
-        }
 
-        item {
-            StaggeredSettingsItem(entranceState, index = 1) {
-                SectionTitle(tr("language"))
+            item {
+                StaggeredSettingsItem(entranceState, index = 1) {
+                    SectionTitle(tr("language"))
+                }
             }
-        }
-        item {
-            StaggeredSettingsItem(entranceState, index = 2) {
-                SettingsGroup {
-                    item {
-                        DropdownSettingRow(
-                            title = tr("language"),
-                            options = SupportedLanguages.options.map { language ->
-                                language.code to tr(language.labelKey)
-                            },
-                            selected = settings.languageCode,
-                            onSelect = viewModel::language,
-                        )
+            item {
+                StaggeredSettingsItem(entranceState, index = 2) {
+                    SettingsGroup {
+                        item {
+                            DropdownSettingRow(
+                                title = tr("language"),
+                                options = SupportedLanguages.options.map { language ->
+                                    language.code to tr(language.labelKey)
+                                },
+                                selected = settings.languageCode,
+                                onSelect = viewModel::language,
+                            )
+                        }
                     }
                 }
             }
-        }
 
-        item {
-            StaggeredSettingsItem(entranceState, index = 3) {
-                SectionTitle(tr("appearance"))
+            item {
+                StaggeredSettingsItem(entranceState, index = 3) {
+                    SectionTitle(tr("appearance"))
+                }
             }
-        }
-        item {
-            StaggeredSettingsItem(entranceState, index = 4) {
-                SettingsGroup {
-                    item {
-                        DropdownSettingRow(
-                            title = tr("ui_style"),
-                            options = listOf(UiStyle.MIUIX, UiStyle.MATERIAL3, UiStyle.LIQUID_GLASS).map { style ->
-                                style to when (style) {
-                                    UiStyle.MATERIAL3 -> tr("ui_style_material3")
-                                    UiStyle.MIUIX -> tr("ui_style_miuix")
-                                    UiStyle.LIQUID_GLASS -> tr("ui_style_liquid_glass")
-                                }
-                            },
-                            selected = settings.uiStyle,
-                            onSelect = viewModel::uiStyle,
-                        )
-                    }
-
-                    item {
-                        DropdownSettingRow(
-                            title = tr("list_density"),
-                            options = MailDensity.entries.map { density ->
-                                density to when (density) {
-                                    MailDensity.COMFORTABLE -> tr("comfortable")
-                                    MailDensity.STANDARD -> tr("standard")
-                                    MailDensity.COMPACT -> tr("compact")
-                                }
-                            },
-                            selected = settings.density,
-                            onSelect = viewModel::density,
-                        )
-                    }
-
-                    item {
-                        DropdownSettingRow(
-                            title = tr("theme_mode"),
-                            options = ThemeMode.entries.map { mode ->
-                                mode to when (mode) {
-                                    ThemeMode.SYSTEM -> tr("follow_system")
-                                    ThemeMode.LIGHT -> tr("light")
-                                    ThemeMode.DARK -> tr("dark")
-                                }
-                            },
-                            selected = settings.themeMode,
-                            onSelect = viewModel::theme,
-                            onSelectAt = { mode, origin ->
-                                if (mode != settings.themeMode) {
-                                    themeRevealController?.switchTo(mode, origin, motionEnabled)
-                                        ?: viewModel.theme(mode)
-                                }
-                            },
-                        )
-                    }
-                    if (settings.uiStyle == UiStyle.LIQUID_GLASS) {
+            item {
+                StaggeredSettingsItem(entranceState, index = 4) {
+                    SettingsGroup {
                         item {
-                            SettingsActionRow(Icons.Default.Settings, tr("glass_adjustments"), tr("glass_adjustments_summary"),
-                                onClick = onOpenGlassSettings)
-                        }
-                    }
-
-                    item {
-                        SettingsActionRow(Icons.Default.Settings, tr("widget_settings"), tr("widget_independent"),
-                            onClick = onOpenWidgets)
-                    }
-                    if (settings.uiStyle == UiStyle.MATERIAL3) {
-                        item {
-                            SwitchSettingRow(
-                                title = tr("dynamic_color"),
-                                subtitle = tr("dynamic_color_desc"),
-                                checked = settings.dynamicColor,
-                                onChecked = viewModel::dynamic,
+                            DropdownSettingRow(
+                                title = tr("ui_style"),
+                                options = listOf(UiStyle.MIUIX, UiStyle.MATERIAL3, UiStyle.LIQUID_GLASS).map { style ->
+                                    style to when (style) {
+                                        UiStyle.MATERIAL3 -> tr("ui_style_material3")
+                                        UiStyle.MIUIX -> tr("ui_style_miuix")
+                                        UiStyle.LIQUID_GLASS -> tr("ui_style_liquid_glass")
+                                    }
+                                },
+                                selected = settings.uiStyle,
+                                onSelect = viewModel::uiStyle,
                             )
                         }
-                        if (!settings.dynamicColor) {
+
+                        item {
+                            DropdownSettingRow(
+                                title = tr("list_density"),
+                                options = MailDensity.entries.map { density ->
+                                    density to when (density) {
+                                        MailDensity.COMFORTABLE -> tr("comfortable")
+                                        MailDensity.STANDARD -> tr("standard")
+                                        MailDensity.COMPACT -> tr("compact")
+                                    }
+                                },
+                                selected = settings.density,
+                                onSelect = viewModel::density,
+                            )
+                        }
+
+                        item {
+                            DropdownSettingRow(
+                                title = tr("theme_mode"),
+                                options = ThemeMode.entries.map { mode ->
+                                    mode to when (mode) {
+                                        ThemeMode.SYSTEM -> tr("follow_system")
+                                        ThemeMode.LIGHT -> tr("light")
+                                        ThemeMode.DARK -> tr("dark")
+                                    }
+                                },
+                                selected = settings.themeMode,
+                                onSelect = viewModel::theme,
+                                onSelectAt = { mode, origin ->
+                                    if (mode != settings.themeMode) {
+                                        themeRevealController?.switchTo(mode, origin, motionEnabled)
+                                            ?: viewModel.theme(mode)
+                                    }
+                                },
+                            )
+                        }
+                        if (settings.uiStyle == UiStyle.LIQUID_GLASS) {
                             item {
-                                DropdownSettingRow(
-                                    title = tr("theme_color"),
-                                    options = ThemeColor.entries.map { color ->
-                                        color to tr("theme_color_${color.name.lowercase()}")
-                                    },
-                                    selected = settings.themeColor,
-                                    onSelect = viewModel::themeColor,
+                                SettingsActionRow(Icons.Default.Settings, tr("glass_adjustments"), tr("glass_adjustments_summary"),
+                                    onClick = onOpenGlassSettings)
+                            }
+                        }
+
+                        item {
+                            SettingsActionRow(Icons.Default.Settings, tr("widget_settings"), tr("widget_settings_summary"),
+                                onClick = onOpenWidgets)
+                        }
+                        if (settings.uiStyle == UiStyle.MATERIAL3) {
+                            item {
+                                SwitchSettingRow(
+                                    title = tr("dynamic_color"),
+                                    subtitle = tr("dynamic_color_desc"),
+                                    checked = settings.dynamicColor,
+                                    onChecked = viewModel::dynamic,
                                 )
+                            }
+                            if (!settings.dynamicColor) {
+                                item {
+                                    DropdownSettingRow(
+                                        title = tr("theme_color"),
+                                        options = ThemeColor.entries.map { color ->
+                                            color to tr("theme_color_${color.name.lowercase()}")
+                                        },
+                                        selected = settings.themeColor,
+                                        onSelect = viewModel::themeColor,
+                                    )
+                                }
                             }
                         }
                     }
                 }
             }
-        }
 
-        item {
-            StaggeredSettingsItem(entranceState, index = 5) {
-                SectionTitle(tr("settings_tools"))
+            item {
+                StaggeredSettingsItem(entranceState, index = 5) {
+                    SectionTitle(tr("settings_tools"))
+                }
             }
-        }
-        item {
-            StaggeredSettingsItem(entranceState, index = 6) {
-                SettingsGroup {
-                    item {
-                        DropdownSettingRow(
-                            title = tr("sync_interval"),
-                            options = listOf(1, 5, 10, 15).map { minutes ->
-                                minutes to tr("minutes_short", minutes.toString())
-                            },
-                            selected = settings.syncMinutes,
-                            onSelect = viewModel::syncMinutes,
-                        )
-                    }
+            item {
+                StaggeredSettingsItem(entranceState, index = 6) {
+                    SettingsGroup {
+                        item {
+                            DropdownSettingRow(
+                                title = tr("sync_interval"),
+                                options = listOf(1, 5, 10, 15).map { minutes ->
+                                    minutes to tr("minutes_short", minutes.toString())
+                                },
+                                selected = settings.syncMinutes,
+                                onSelect = viewModel::syncMinutes,
+                            )
+                        }
 
-                    item {
-                        SettingsActionRow(
-                            icon = Icons.Default.Cloud,
-                            title = tr("push_settings_title"),
-                            subtitle = when (settings.pushAccessState) {
-                                PushAccessState.MISSING -> tr("push_access_missing_short")
-                                PushAccessState.VERIFYING -> tr("push_access_verifying")
-                                PushAccessState.VERIFIED -> tr("push_access_verified_short")
-                                PushAccessState.REJECTED -> tr("push_access_rejected_short")
-                                PushAccessState.FAILED -> tr("push_access_failed_short")
-                            },
-                            onClick = onOpenPushSettings,
-                        )
-                    }
+                        item {
+                            SettingsActionRow(
+                                icon = Icons.Default.Cloud,
+                                title = tr("push_settings_title"),
+                                subtitle = when (settings.pushAccessState) {
+                                    PushAccessState.MISSING -> tr("push_access_missing_short")
+                                    PushAccessState.VERIFYING -> tr("push_access_verifying")
+                                    PushAccessState.VERIFIED -> tr("push_access_verified_short")
+                                    PushAccessState.REJECTED -> tr("push_access_rejected_short")
+                                    PushAccessState.FAILED -> tr("push_access_failed_short")
+                                },
+                                onClick = onOpenPushSettings,
+                            )
+                        }
 
-                    item {
-                        SettingsActionRow(
-                            icon = Icons.Outlined.Build,
-                            title = tr("mail_tools"),
-                            subtitle = tr("mail_tools_summary"),
-                            onClick = { toolsOpen = true },
-                        )
-                    }
+                        item {
+                            SettingsActionRow(
+                                icon = Icons.Outlined.Build,
+                                title = tr("mail_tools"),
+                                subtitle = tr("mail_tools_summary"),
+                                onClick = { toolsOpen = true },
+                            )
+                        }
 
-                    item {
-                        SettingsActionRow(
-                            icon = Icons.Outlined.Build,
-                            title = tr("verification_rules"),
-                            subtitle = tr("verification_rules_summary"),
-                            onClick = onOpenVerificationRules,
-                        )
-                    }
+                        item {
+                            SettingsActionRow(
+                                icon = Icons.Outlined.Build,
+                                title = tr("verification_rules"),
+                                subtitle = tr("verification_rules_summary"),
+                                onClick = onOpenVerificationRules,
+                            )
+                        }
 
-                    item {
-                        SettingsActionRow(
-                            icon = Icons.Outlined.Translate,
-                            title = tr("translation_settings"),
-                            subtitle = tr("translation_settings_summary"),
-                            onClick = { translationSettingsOpen = true },
-                        )
-                    }
+                        item {
+                            SettingsActionRow(
+                                icon = Icons.Outlined.Translate,
+                                title = tr("translation_settings"),
+                                subtitle = tr("translation_settings_summary"),
+                                onClick = { translationSettingsOpen = true },
+                            )
+                        }
 
-                    item {
-                        SettingsActionRow(
-                            icon = Icons.Outlined.AutoAwesome,
-                            title = tr("ai_settings"),
-                            subtitle = tr("ai_settings_summary"),
-                            onClick = onOpenAiSettings,
-                        )
+                        item {
+                            SettingsActionRow(
+                                icon = Icons.Outlined.AutoAwesome,
+                                title = tr("ai_settings"),
+                                subtitle = tr("ai_settings_summary"),
+                                onClick = onOpenAiSettings,
+                            )
+                        }
+                    }
+                }
+            }
+
+            item {
+                StaggeredSettingsItem(entranceState, index = 7) {
+                    SectionTitle(tr("permissions"))
+                }
+            }
+            item {
+                StaggeredSettingsItem(entranceState, index = 8) {
+                    SettingsGroup {
+                        item {
+                            PermissionStatusRow(
+                                icon = Icons.Default.Notifications,
+                                title = tr("message_notifications"),
+                                subtitle = tr("message_notifications_desc"),
+                                granted = notificationPermissionGranted,
+                                onAuthorize = onOpenNotificationSettings,
+                            )
+                        }
+
+                        item {
+                            SettingsActionRow(
+                                icon = Icons.Default.BatterySaver,
+                                title = tr("background_run_settings"),
+                                subtitle = tr("background_run_settings_note_short"),
+                                onClick = onOpenBackgroundSettings,
+                            )
+                        }
+                    }
+                }
+            }
+
+            item {
+                StaggeredSettingsItem(entranceState, index = 9) {
+                    SectionTitle(tr("privacy_security"))
+                }
+            }
+            item {
+                StaggeredSettingsItem(entranceState, index = 10) {
+                    SettingsGroup {
+                        item {
+                            DropdownSettingRow(
+                                title = tr("remote_images"),
+                                options = RemoteImagePolicy.entries.map { policy ->
+                                    policy to when (policy) {
+                                        RemoteImagePolicy.ALWAYS -> tr("always_load")
+                                        RemoteImagePolicy.WIFI_ONLY -> tr("wifi_only")
+                                        RemoteImagePolicy.NEVER -> tr("never_load")
+                                    }
+                                },
+                                selected = settings.remoteImagePolicy,
+                                onSelect = viewModel::remoteImages,
+                            )
+                        }
+
+                        item {
+                            SettingsActionRow(
+                                icon = Icons.Default.Folder,
+                                title = tr("attachment_download_folder"),
+                                subtitle = selectedDownloadFolderName
+                                    ?: tr("attachment_download_folder_not_selected"),
+                                onClick = { downloadFolderPicker.launch(null) },
+                            )
+                        }
+                    }
+                }
+            }
+
+            item {
+                StaggeredSettingsItem(entranceState, index = 11) {
+                    SectionTitle(tr("about"))
+                }
+            }
+            item {
+                StaggeredSettingsItem(entranceState, index = 12) {
+                    SettingsGroup {
+                        item {
+                            SettingsActionRow(
+                                icon = Icons.Default.Info,
+                                title = tr("about_bondmail"),
+                                subtitle = tr("version_label", BuildConfig.VERSION_NAME),
+                                onClick = onOpenAbout,
+                            )
+                        }
                     }
                 }
             }
         }
-
-        item {
-            StaggeredSettingsItem(entranceState, index = 7) {
-                SectionTitle(tr("permissions"))
-            }
-        }
-        item {
-            StaggeredSettingsItem(entranceState, index = 8) {
-                SettingsGroup {
-                    item {
-                        PermissionStatusRow(
-                            icon = Icons.Default.Notifications,
-                            title = tr("message_notifications"),
-                            subtitle = tr("message_notifications_desc"),
-                            granted = notificationPermissionGranted,
-                            onAuthorize = onOpenNotificationSettings,
-                        )
-                    }
-
-                    item {
-                        SettingsActionRow(
-                            icon = Icons.Default.BatterySaver,
-                            title = tr("background_run_settings"),
-                            subtitle = tr("background_run_settings_note_short"),
-                            onClick = onOpenBackgroundSettings,
-                        )
-                    }
-                }
-            }
-        }
-
-        item {
-            StaggeredSettingsItem(entranceState, index = 9) {
-                SectionTitle(tr("privacy_security"))
-            }
-        }
-        item {
-            StaggeredSettingsItem(entranceState, index = 10) {
-                SettingsGroup {
-                    item {
-                        DropdownSettingRow(
-                            title = tr("remote_images"),
-                            options = RemoteImagePolicy.entries.map { policy ->
-                                policy to when (policy) {
-                                    RemoteImagePolicy.ALWAYS -> tr("always_load")
-                                    RemoteImagePolicy.WIFI_ONLY -> tr("wifi_only")
-                                    RemoteImagePolicy.NEVER -> tr("never_load")
-                                }
-                            },
-                            selected = settings.remoteImagePolicy,
-                            onSelect = viewModel::remoteImages,
-                        )
-                    }
-
-                    item {
-                        SettingsActionRow(
-                            icon = Icons.Default.Folder,
-                            title = tr("attachment_download_folder"),
-                            subtitle = selectedDownloadFolderName
-                                ?: tr("attachment_download_folder_not_selected"),
-                            onClick = { downloadFolderPicker.launch(null) },
-                        )
-                    }
-                }
-            }
-        }
-
-        item {
-            StaggeredSettingsItem(entranceState, index = 11) {
-                SectionTitle(tr("about"))
-            }
-        }
-        item {
-            StaggeredSettingsItem(entranceState, index = 12) {
-                SettingsGroup {
-                    item {
-                        SettingsActionRow(
-                            icon = Icons.Default.Info,
-                            title = tr("about_bondmail"),
-                            subtitle = tr("version_label", BuildConfig.VERSION_NAME),
-                            onClick = onOpenAbout,
-                        )
+        Surface(
+            modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth()
+                .graphicsLayer { translationY = topChromeOffset.toPx() },
+            color = MaterialTheme.bondSurfaces.chrome,
+        ) {
+            Box(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp, vertical = 6.dp)) {
+                MainPageTopBar(title = tr("settings")) {
+                    TopActionButton(onClick = onAddAccount) {
+                        Icon(Icons.Default.Add, contentDescription = tr("add_mailbox"))
                     }
                 }
             }

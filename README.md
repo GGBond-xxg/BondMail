@@ -5,14 +5,14 @@ IMAP/SMTP、OAuth、后台同步，以及 Material 3 / MIUIX / Liquid Glass 三�
 
 ## 下载
 
-- 当前源码：`1.6.5.1` · [更新说明](docs/CHANGELOG_v1.6.5.1.md)
-- 最新发布：[BondMail v1.6.5.1](https://github.com/GGBond-xxg/BondMail/releases/tag/v1.6.5.1)
-- 安装包：[BondMail-v1.6.5.1.apk](https://github.com/GGBond-xxg/BondMail/releases/download/v1.6.5.1/BondMail-v1.6.5.1.apk)
+- 当前源码：`1.6.5.2` · [更新说明](docs/CHANGELOG_v1.6.5.2.md)
+- 最新发布：[BondMail v1.6.5.2](https://github.com/GGBond-xxg/BondMail/releases/tag/v1.6.5.2)
+- 安装包：[BondMail-v1.6.5.2.apk](https://github.com/GGBond-xxg/BondMail/releases/download/v1.6.5.2/BondMail-v1.6.5.2.apk)
 - 最低系统：Android 8.0（API 26）
 
 APK 的 SHA-256、版本代码和历史安装包见 [GitHub Releases](https://github.com/GGBond-xxg/BondMail/releases)。
 
-体验新版应用内更新流程：先安装 [v1.6.4.7](https://github.com/GGBond-xxg/BondMail/releases/download/v1.6.4.7/BondMail-v1.6.4.7.apk)，再在应用内检查更新至 v1.6.5。
+已安装旧版的设备可在应用内检查更新，或下载上方 APK 覆盖安装。
 
 ## 主要功能
 

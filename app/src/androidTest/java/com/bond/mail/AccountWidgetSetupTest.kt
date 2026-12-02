@@ -59,11 +59,12 @@ class AccountWidgetSetupTest {
         try {
             container.settings.setUiStyle(UiStyle.MIUIX)
             ActivityScenario.launch(MainActivity::class.java).use {
-                // Resolve the localized toolbar affordance from the existing screen semantics.
-                val fallback = By.desc(java.util.regex.Pattern.compile("打开导航菜单|開啟導覽選單|Open navigation menu"))
-                assertTrue(device.wait(Until.hasObject(fallback), 15_000))
-                device.findObject(fallback).click()
+                assertTrue(device.wait(Until.hasObject(By.desc(strings.text("settings"))), 15_000))
+                device.findObjects(By.desc(strings.text("settings")))
+                    .maxBy { it.visibleBounds.centerY() }.click()
                 assertTrue(device.wait(Until.hasObject(By.text(strings.text("all_mailboxes"))), 5_000))
+                SystemClock.sleep(500)
+                device.findObject(By.desc(strings.text("expand_accounts"))).click()
                 SystemClock.sleep(500)
                 val headingBottom = device.findObject(By.text(strings.text("all_mailboxes"))).visibleBounds.bottom
                 device.findObjects(By.desc(strings.text("more")))

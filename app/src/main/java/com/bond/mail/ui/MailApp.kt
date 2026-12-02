@@ -27,6 +27,8 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -41,7 +43,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
@@ -69,16 +70,10 @@ import androidx.compose.material.icons.filled.Report
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import com.bond.mail.ui.theme.BondCircularProgressIndicator as CircularProgressIndicator
-import androidx.compose.material3.DrawerValue
-import androidx.compose.material3.HorizontalDivider
 import com.bond.mail.ui.theme.BondIcon as Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalDrawerSheet
-import androidx.compose.material3.ModalNavigationDrawer
-import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.key
@@ -95,12 +90,14 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -226,7 +223,6 @@ private const val APP_LICENSE = "about/app-license"
 private const val PRIVACY_POLICY = "about/privacy"
 private const val DISCLAIMER = "about/disclaimer"
 private const val DETAIL_SNAPSHOT_LIMIT = 16
-private const val COLLAPSED_ACCOUNT_LIMIT = 3
 
 private fun parseStringArray(raw: String): List<String> = runCatching {
     val array = JSONArray(raw)
@@ -1434,23 +1430,11 @@ private fun MainTabs(
 ) {
     val accounts by homeVm.accounts.collectAsState()
     val selectedAccountId by homeVm.selectedAccount.collectAsState()
-    val currentFolder by homeVm.folder.collectAsState()
-    val drawerState = rememberDrawerState(DrawerValue.Closed)
-    val sharedDock = LocalAppDock.current
-    androidx.compose.runtime.SideEffect {
-        sharedDock?.drawerOpen = drawerState.currentValue != DrawerValue.Closed ||
-            drawerState.targetValue != DrawerValue.Closed
-    }
-    val scope = rememberCoroutineScope()
     val stateHolder = rememberSaveableStateHolder()
     LaunchedEffect(coldStartStaggerEnabled) {
         if (coldStartStaggerEnabled) onColdStartStaggerConsumed()
     }
     val motionEnabled = bondMotionEnabled()
-
-    BackHandler(enabled = drawerState.isOpen) {
-        scope.launch { drawerState.close() }
-    }
 
     val latestSelectedTab by rememberUpdatedState(selectedTab)
     val latestOnSelectedTabChange by rememberUpdatedState(onSelectedTabChange)
@@ -1464,169 +1448,144 @@ private fun MainTabs(
         }
     }
 
-    BackHandler(enabled = !drawerState.isOpen && selectedTab != 0) {
+    BackHandler(enabled = selectedTab != 0) {
         selectTab(0)
     }
 
     fun chooseMailbox(accountId: String?, folder: String) {
         homeVm.selectMailbox(accountId, folder)
         selectTab(0)
-        scope.launch { drawerState.close() }
     }
 
-    ModalNavigationDrawer(
-        drawerState = drawerState,
-        gesturesEnabled = selectedTab == 0 || selectedTab == 1,
-        drawerContent = {
-            ModalDrawerSheet(
-                modifier = Modifier.fillMaxWidth(0.86f),
-                drawerContainerColor = MaterialTheme.bondSurfaces.drawer,
-            ) {
-                MailDrawerContent(
-                    accounts = accounts,
-                    selectedAccountId = selectedAccountId,
-                    currentFolder = currentFolder,
-                    onChooseMailbox = ::chooseMailbox,
-                    onAddAccount = {
-                        scope.launch {
-                            drawerState.close()
-                            // Capture the closed inbox for predictive back, after its next draw.
-                            // Capturing during close preserved the open drawer in the snapshot.
-                            withFrameNanos { }
-                            withFrameNanos { }
-                            onAddAccount()
-                        }
-                    },
-                    onSaveAccountSettings = { id, name, email, avatar, secret, onFinished ->
-                        settingsVm.saveAccountSettings(id, name, email, avatar, secret) { failure ->
-                            if (failure == null && secret.isNotBlank()) {
-                                // Reconnect immediately with the newly verified app password so the
-                                // repaired mailbox does not wait for the next periodic sync.
-                                homeVm.refreshAccount(id, initialDelayMs = 250L, silent = true)
-                            }
-                            onFinished(failure)
-                        }
-                    },
-                    onStartOAuthReauthorization = { id, name, activity, launchGoogle, onFinished ->
-                        settingsVm.startOAuthReauthorization(
-                            accountId = id,
-                            displayName = name,
-                            activity = activity,
-                            launchGoogleResolution = launchGoogle,
-                            onFinished = { success, failure ->
-                                if (success) {
-                                    // The provider token cache and the persisted OAuth identity are
-                                    // now current. Refresh only this mailbox so the user immediately
-                                    // sees that the repaired account can receive mail again.
-                                    homeVm.refreshAccount(id, initialDelayMs = 250L, silent = true)
-                                }
-                                onFinished(success, failure)
-                            },
-                        )
-                    },
-                    onFinishGoogleOAuthReauthorization = { id, name, activity, data, onFinished ->
-                        settingsVm.finishGoogleOAuthReauthorization(
-                            accountId = id,
-                            displayName = name,
-                            activity = activity,
-                            data = data,
-                            onFinished = { success, failure ->
-                                if (success) {
-                                    homeVm.refreshAccount(id, initialDelayMs = 250L, silent = true)
-                                }
-                                onFinished(success, failure)
-                            },
-                        )
-                    },
-                    onDeleteAccount = { accountId ->
-                        if (selectedAccountId == accountId) homeVm.selectedAccount.value = null
-                        settingsVm.deleteAccount(accountId)
-                    },
-                    onReorderAccounts = { ids -> settingsVm.reorderAccounts(ids) },
-                )
-            }
-        },
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .graphicsLayer { clip = false },
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer { clip = false },
-        ) {
-            com.bond.mail.ui.components.MainTabContent(
-                selectedTab = selectedTab,
-                style = settings.uiStyle,
-                motionEnabled = motionEnabled,
-            ) { tab ->
-                stateHolder.SaveableStateProvider(tab) {
-                    when (tab) {
-                        0 -> HomeScreen(
-                            viewModel = homeVm,
-                            settings = settings,
-                            notificationPermissionGranted = notificationPermissionGranted,
-                            showPermissionGuide = showPermissionGuide,
-                            onRequestNotificationPermission = onRequestNotificationPermission,
-                            onDismissPermissionGuide = onDismissPermissionGuide,
-                            onOpenDrawer = { scope.launch { drawerState.open() } },
-                            onAddAccount = onAddAccount,
-                            onOpenMessage = onOpenMessage,
-                            onReplyMessage = onReplyMessage,
-                            onForwardMessage = onForwardMessage,
-                            onCompose = { onCompose("") },
-                            chromeVisible = mainChromeVisible,
-                            onChromeVisibilityChanged = { visible ->
-                                if (tab == selectedTab) onMainChromeVisibilityChanged(visible)
-                            },
-                            chromeControllerEnabled = tab == selectedTab,
-                            staggeredEntranceEnabled = coldStartStaggerEnabled && tab == selectedTab,
-                        )
+        com.bond.mail.ui.components.MainTabContent(
+            selectedTab = selectedTab,
+            style = settings.uiStyle,
+            motionEnabled = motionEnabled,
+        ) { tab ->
+            stateHolder.SaveableStateProvider(tab) {
+                when (tab) {
+                    0 -> HomeScreen(
+                        viewModel = homeVm,
+                        settings = settings,
+                        notificationPermissionGranted = notificationPermissionGranted,
+                        showPermissionGuide = showPermissionGuide,
+                        onRequestNotificationPermission = onRequestNotificationPermission,
+                        onDismissPermissionGuide = onDismissPermissionGuide,
+                        onAddAccount = onAddAccount,
+                        onOpenMessage = onOpenMessage,
+                        onReplyMessage = onReplyMessage,
+                        onForwardMessage = onForwardMessage,
+                        onCompose = { onCompose("") },
+                        chromeVisible = mainChromeVisible,
+                        onChromeVisibilityChanged = { visible ->
+                            if (tab == selectedTab) onMainChromeVisibilityChanged(visible)
+                        },
+                        chromeControllerEnabled = tab == selectedTab,
+                        staggeredEntranceEnabled = coldStartStaggerEnabled && tab == selectedTab,
+                    )
 
-                        1 -> ContactsScreen(
-                            onOpenDrawer = { scope.launch { drawerState.open() } },
-                            container = container,
-                            settings = settings,
-                            onCompose = onCompose,
-                            chromeVisible = mainChromeVisible,
-                            onChromeVisibilityChanged = { visible ->
-                                if (tab == selectedTab) onMainChromeVisibilityChanged(visible)
-                            },
-                            chromeControllerEnabled = tab == selectedTab,
-                            staggeredEntranceEnabled = coldStartStaggerEnabled && tab == selectedTab,
-                        )
+                    1 -> ContactsScreen(
+                        container = container,
+                        settings = settings,
+                        onCompose = onCompose,
+                        chromeVisible = mainChromeVisible,
+                        onChromeVisibilityChanged = { visible ->
+                            if (tab == selectedTab) onMainChromeVisibilityChanged(visible)
+                        },
+                        chromeControllerEnabled = tab == selectedTab,
+                        staggeredEntranceEnabled = coldStartStaggerEnabled && tab == selectedTab,
+                    )
 
-                        else -> SettingsScreen(
-                            viewModel = settingsVm,
-                            notificationPermissionGranted = notificationPermissionGranted,
-                            onOpenNotificationSettings = onOpenNotificationSettings,
-                            onOpenBackgroundSettings = onOpenBackgroundSettings,
-                            onOpenPushSettings = onOpenPushSettings,
-                            onOpenAiSettings = onOpenAiSettings,
-                            onOpenVerificationRules = onOpenVerificationRules,
-                            onOpenGlassSettings = onOpenGlassSettings,
-                            onOpenWidgets = onOpenWidgets,
-                            onOpenAbout = onOpenAbout,
-                            chromeVisible = mainChromeVisible,
-                            onChromeVisibilityChanged = { visible ->
-                                if (tab == selectedTab) onMainChromeVisibilityChanged(visible)
-                            },
-                            chromeControllerEnabled = tab == selectedTab,
-                            staggeredEntranceEnabled = coldStartStaggerEnabled && tab == selectedTab,
-                        )
-                    }
+                    else -> SettingsScreen(
+                        viewModel = settingsVm,
+                        onAddAccount = onAddAccount,
+                        accountsContent = {
+                            MailAccountsSettings(
+                                accounts = accounts,
+                                selectedAccountId = selectedAccountId,
+                                onChooseMailbox = ::chooseMailbox,
+                                onSaveAccountSettings = { id, name, email, avatar, secret, onFinished ->
+                                    settingsVm.saveAccountSettings(id, name, email, avatar, secret) { failure ->
+                                        if (failure == null && secret.isNotBlank()) {
+                                            // Reconnect immediately with the newly verified app password so the
+                                            // repaired mailbox does not wait for the next periodic sync.
+                                            homeVm.refreshAccount(id, initialDelayMs = 250L, silent = true)
+                                        }
+                                        onFinished(failure)
+                                    }
+                                },
+                                onStartOAuthReauthorization = { id, name, activity, launchGoogle, onFinished ->
+                                    settingsVm.startOAuthReauthorization(
+                                        accountId = id,
+                                        displayName = name,
+                                        activity = activity,
+                                        launchGoogleResolution = launchGoogle,
+                                        onFinished = { success, failure ->
+                                            if (success) {
+                                                // The provider token cache and the persisted OAuth identity are
+                                                // now current. Refresh only this mailbox so the user immediately
+                                                // sees that the repaired account can receive mail again.
+                                                homeVm.refreshAccount(id, initialDelayMs = 250L, silent = true)
+                                            }
+                                            onFinished(success, failure)
+                                        },
+                                    )
+                                },
+                                onFinishGoogleOAuthReauthorization = { id, name, activity, data, onFinished ->
+                                    settingsVm.finishGoogleOAuthReauthorization(
+                                        accountId = id,
+                                        displayName = name,
+                                        activity = activity,
+                                        data = data,
+                                        onFinished = { success, failure ->
+                                            if (success) {
+                                                homeVm.refreshAccount(id, initialDelayMs = 250L, silent = true)
+                                            }
+                                            onFinished(success, failure)
+                                        },
+                                    )
+                                },
+                                onDeleteAccount = { accountId ->
+                                    if (selectedAccountId == accountId) homeVm.selectedAccount.value = null
+                                    settingsVm.deleteAccount(accountId)
+                                },
+                                onReorderAccounts = { ids -> settingsVm.reorderAccounts(ids) },
+                            )
+                        },
+                        notificationPermissionGranted = notificationPermissionGranted,
+                        onOpenNotificationSettings = onOpenNotificationSettings,
+                        onOpenBackgroundSettings = onOpenBackgroundSettings,
+                        onOpenPushSettings = onOpenPushSettings,
+                        onOpenAiSettings = onOpenAiSettings,
+                        onOpenVerificationRules = onOpenVerificationRules,
+                        onOpenGlassSettings = onOpenGlassSettings,
+                        onOpenWidgets = onOpenWidgets,
+                        onOpenAbout = onOpenAbout,
+                        chromeVisible = mainChromeVisible,
+                        onChromeVisibilityChanged = { visible ->
+                            if (tab == selectedTab) onMainChromeVisibilityChanged(visible)
+                        },
+                        chromeControllerEnabled = tab == selectedTab,
+                        staggeredEntranceEnabled = coldStartStaggerEnabled && tab == selectedTab,
+                    )
                 }
             }
-
-
         }
+
+
     }
 }
 
 @Composable
-private fun MailDrawerContent(
+private fun MailAccountsSettings(
     accounts: List<AccountEntity>,
     selectedAccountId: String?,
-    currentFolder: String,
     onChooseMailbox: (String?, String) -> Unit,
-    onAddAccount: () -> Unit,
     onSaveAccountSettings: (String, String, String, String, String, (UiFailure?) -> Unit) -> Unit,
     onStartOAuthReauthorization: (
         String,
@@ -1646,8 +1605,8 @@ private fun MailDrawerContent(
     onReorderAccounts: (List<String>) -> Unit,
 ) {
     var accountsExpanded by rememberSaveable { mutableStateOf(false) }
-    val drawerMotionEnabled = bondMotionEnabled()
-    val orderedAccounts = remember { mutableStateListOf<AccountEntity>() }
+    val accountMotionEnabled = bondMotionEnabled()
+    val orderedAccounts = remember { mutableStateListOf<AccountEntity>().apply { addAll(accounts) } }
     var editTarget by remember { mutableStateOf<AccountEntity?>(null) }
     var editDisplayName by remember { mutableStateOf("") }
     var editDisplayEmail by remember { mutableStateOf("") }
@@ -1707,33 +1666,25 @@ private fun MailDrawerContent(
 
     Column(
         modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .navigationBarsPadding()
-            .padding(vertical = 14.dp),
+            .fillMaxWidth(),
     ) {
-        DrawerAllMailboxesRow(
-            selected = selectedAccountId == null && currentFolder == "INBOX",
+        AllMailboxesRow(
+            label = accounts.firstOrNull { it.id == selectedAccountId }?.displayName ?: tr("all_mailboxes"),
+            selected = false,
             expanded = accountsExpanded,
-            showExpand = orderedAccounts.size > COLLAPSED_ACCOUNT_LIMIT,
-            onSelect = { onChooseMailbox(null, "INBOX") },
+            showExpand = true,
+            onSelect = { accountsExpanded = !accountsExpanded },
             onToggleExpanded = { accountsExpanded = !accountsExpanded },
         )
-
-        Spacer(Modifier.height(8.dp))
-        val maxReorderIndex = if (accountsExpanded) {
-            orderedAccounts.lastIndex
-        } else {
-            minOf(COLLAPSED_ACCOUNT_LIMIT - 1, orderedAccounts.lastIndex)
-        }
+        val maxReorderIndex = orderedAccounts.lastIndex
         @Composable
-        fun DrawerAccountRow(account: AccountEntity) {
+        fun AccountRow(account: AccountEntity) {
             DraggableAccountRow(
                 account = account,
-                selected = selectedAccountId == account.id && currentFolder == "INBOX",
+                selected = selectedAccountId == account.id,
                 orderedAccounts = orderedAccounts,
                 maxReorderIndex = maxReorderIndex,
-                onSelect = { onChooseMailbox(account.id, "INBOX") },
+                onSelect = { accountsExpanded = false; onChooseMailbox(account.id, "INBOX") },
                 onEdit = {
                     editTarget = account
                     editDisplayName = account.displayName
@@ -1750,7 +1701,7 @@ private fun MailDrawerContent(
                 onOrderCommitted = { onReorderAccounts(orderedAccounts.map { it.id }) },
             )
         }
-        val expandedAccountEnter = if (drawerMotionEnabled) {
+        val expandedAccountEnter = if (accountMotionEnabled) {
             expandVertically(
                 animationSpec = tween(
                     durationMillis = BondMotionDuration.SharedAxis,
@@ -1773,7 +1724,7 @@ private fun MailDrawerContent(
             expandVertically(animationSpec = snap(), expandFrom = Alignment.Top) +
                 fadeIn(animationSpec = snap())
         }
-        val expandedAccountExit = if (drawerMotionEnabled) {
+        val expandedAccountExit = if (accountMotionEnabled) {
             shrinkVertically(
                 animationSpec = tween(
                     durationMillis = BondMotionDuration.SharedAxis,
@@ -1796,48 +1747,23 @@ private fun MailDrawerContent(
             shrinkVertically(animationSpec = snap(), shrinkTowards = Alignment.Top) +
                 fadeOut(animationSpec = snap())
         }
-        orderedAccounts.forEachIndexed { index, account ->
-            key(account.id) {
-                AnimatedVisibility(
-                    visible = accountsExpanded || index < COLLAPSED_ACCOUNT_LIMIT,
-                    enter = expandedAccountEnter,
-                    exit = expandedAccountExit,
-                ) {
-                    DrawerAccountRow(account)
-                }
+        AnimatedVisibility(
+            visible = accountsExpanded,
+            enter = expandedAccountEnter,
+            exit = expandedAccountExit,
+        ) {
+            Column(Modifier.padding(start = 8.dp, end = 8.dp, bottom = 8.dp)) {
+                AllMailboxesRow(
+                    label = tr("all_mail"),
+                    selected = selectedAccountId == null,
+                    expanded = false,
+                    showExpand = false,
+                    onSelect = { accountsExpanded = false; onChooseMailbox(null, "INBOX") },
+                    onToggleExpanded = {},
+                )
+                orderedAccounts.forEach { account -> key(account.id) { AccountRow(account) } }
             }
         }
-
-        NavigationDrawerItem(
-            label = { Text(tr("add_mailbox")) },
-            selected = false,
-            onClick = onAddAccount,
-            icon = { Icon(Icons.Default.Add, contentDescription = null) },
-            modifier = Modifier.padding(horizontal = 12.dp),
-        )
-
-        HorizontalDivider(modifier = Modifier.padding(vertical = 10.dp))
-
-        val folderItems = listOf(
-            Triple("INBOX", tr("inbox"), Icons.Default.Inbox),
-            Triple("SPAM", tr("spam"), Icons.Default.Report),
-            Triple("UNREAD", tr("unread_mail"), Icons.Default.MarkEmailUnread),
-            Triple("STARRED", tr("starred"), Icons.Default.Star),
-            Triple("SENT", tr("sent"), Icons.AutoMirrored.Filled.Send),
-            Triple("DRAFTS", tr("drafts"), Icons.Default.Drafts),
-            Triple("TRASH", tr("trash"), Icons.Default.Delete),
-        )
-        folderItems.forEach { (folder, label, icon) ->
-            NavigationDrawerItem(
-                label = { Text(label) },
-                selected = currentFolder == folder,
-                onClick = { onChooseMailbox(selectedAccountId, folder) },
-                icon = { Icon(icon, contentDescription = null) },
-                modifier = Modifier.padding(horizontal = 12.dp,
-                    vertical = if (LocalUiStyle.current == UiStyle.LIQUID_GLASS) 4.dp else 0.dp),
-            )
-        }
-
     }
 
     editTarget?.let { account ->
@@ -2090,12 +2016,13 @@ private fun MailDrawerContent(
 }
 
 @Composable
-internal fun DrawerAllMailboxesRow(
+internal fun AllMailboxesRow(
     selected: Boolean,
     expanded: Boolean,
     showExpand: Boolean,
     onSelect: () -> Unit,
     onToggleExpanded: () -> Unit,
+    label: String = tr("all_mailboxes"),
 ) {
     val motionEnabled = bondMotionEnabled()
     val chevronRotation by animateFloatAsState(
@@ -2108,34 +2035,40 @@ internal fun DrawerAllMailboxesRow(
         } else {
             snap()
         },
-        label = "drawer-mailbox-chevron",
+        label = "settings-mailbox-chevron",
     )
     Surface(
         onClick = onSelect,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp),
-        shape = RoundedCornerShape(26.dp),
+            .then(if (showExpand) Modifier else Modifier.padding(vertical = 3.dp))
+            .semantics { this.selected = selected },
+        shape = RoundedCornerShape(18.dp),
         color = if (selected) MaterialTheme.colorScheme.secondaryContainer
         else androidx.compose.ui.graphics.Color.Transparent,
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(56.dp)
-                .padding(start = 16.dp, end = 4.dp),
+                .height(if (showExpand) 56.dp else 68.dp)
+                .padding(start = 16.dp, end = if (showExpand) 4.dp else 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(Icons.Default.AllInbox, contentDescription = null)
+            Box(Modifier.size(if (showExpand) 24.dp else 42.dp), contentAlignment = Alignment.Center) {
+                Icon(if (showExpand) Icons.Default.AllInbox else Icons.Default.Email,
+                    contentDescription = null, modifier = Modifier.size(24.dp))
+            }
             Text(
-                tr("all_mailboxes"),
-                style = MaterialTheme.typography.titleMedium,
+                label,
+                style = if (showExpand) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .weight(1f)
-                    .padding(start = 16.dp),
+                    .padding(start = if (showExpand) 16.dp else 12.dp),
             )
             if (showExpand) {
-                // The disclosure must not select a mailbox or close the drawer.
+                // Expanding accounts must not change the selected mailbox.
                 androidx.compose.material3.IconButton(
                     onClick = onToggleExpanded,
                     modifier = Modifier.size(48.dp),
@@ -2172,27 +2105,38 @@ private fun DraggableAccountRow(
     var dragStartOrder by remember(account.id) { mutableStateOf<List<AccountEntity>?>(null) }
     var menuExpanded by remember(account.id) { mutableStateOf(false) }
     val currentMaxReorderIndex by rememberUpdatedState(maxReorderIndex)
+    val interactionSource = remember(account.id) { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val shape = RoundedCornerShape(18.dp)
+    val selectionColor = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.20f)
+        else androidx.compose.ui.graphics.Color.Transparent
+    val rowColor = if (dragging || pressed) {
+        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+            .compositeOver(selectionColor.compositeOver(MaterialTheme.bondSurfaces.content))
+    } else selectionColor
 
     Surface(
-        onClick = onSelect,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 3.dp)
+            .padding(vertical = 3.dp)
+            .semantics { this.selected = selected }
             .offset { IntOffset(0, dragOffset.roundToInt()) }
-            .zIndex(if (dragging) 2f else 0f),
-        shape = RoundedCornerShape(18.dp),
+            .zIndex(if (dragging) 2f else 0f)
+            .clip(shape)
+            .clickable(interactionSource = interactionSource, indication = null, onClick = onSelect),
+        shape = shape,
         // A solid primaryContainer made the selected row and the account avatar use effectively
         // the same blue in dark themes. A restrained primary wash keeps selection obvious while
-        // preserving the avatar's circular silhouette and the drawer's visual hierarchy.
-        color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.20f)
-        else MaterialTheme.bondSurfaces.section,
+        // preserving the avatar's circular silhouette and the settings hierarchy.
+        // Press and drag share one opaque highlight; no ripple/shadow layers can stack.
+        color = rowColor,
         contentColor = MaterialTheme.colorScheme.onSurface,
         border = if (selected) {
             BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f))
         } else {
             null
         },
-        shadowElevation = if (dragging) 8.dp else 0.dp,
+        shadowElevation = 0.dp,
     ) {
         Row(
             modifier = Modifier

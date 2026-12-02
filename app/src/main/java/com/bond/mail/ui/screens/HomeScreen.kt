@@ -136,6 +136,7 @@ import com.bond.mail.data.settings.AppSettings
 import com.bond.mail.data.settings.UiStyle
 import com.bond.mail.ui.HomeViewModel
 import com.bond.mail.ui.components.ExpandingSearchOverlay
+import com.bond.mail.ui.motion.animateChromeOffset
 import com.bond.mail.ui.components.MainPageTopBar
 import com.bond.mail.ui.components.MailErrorNotice
 import com.bond.mail.ui.components.TopActionButton
@@ -150,7 +151,6 @@ import com.bond.mail.ui.motion.BondMotionDuration
 import com.bond.mail.ui.motion.BondMotionEasing
 import com.bond.mail.ui.motion.BondMotionSpring
 import com.bond.mail.ui.motion.ObserveLazyListChromeVisibility
-import com.bond.mail.ui.motion.animateChromeOffset
 import com.bond.mail.ui.motion.animateToTopWithMomentum
 import com.bond.mail.ui.motion.bondFadeThrough
 import com.bond.mail.ui.motion.bondMotionEnabled
@@ -188,7 +188,6 @@ fun HomeScreen(
     showPermissionGuide: Boolean,
     onRequestNotificationPermission: () -> Unit,
     onDismissPermissionGuide: () -> Unit,
-    onOpenDrawer: () -> Unit,
     onAddAccount: () -> Unit,
     onOpenMessage: (MessageListRow) -> Unit,
     onReplyMessage: (MessageListRow) -> Unit,
@@ -202,7 +201,6 @@ fun HomeScreen(
     val accounts by viewModel.accounts.collectAsState()
     val savedContacts by viewModel.savedContacts.collectAsState()
     val messages by viewModel.messages.collectAsState()
-    val selectedAccountId by viewModel.selectedAccount.collectAsState()
     val currentFolder by viewModel.folder.collectAsState()
     val query by viewModel.searchQuery.collectAsState()
     val busy by viewModel.busy.collectAsState()
@@ -222,7 +220,6 @@ fun HomeScreen(
             .filter { !it.avatarText.isNullOrBlank() }
             .associate { it.email.trim().lowercase() to it.avatarText }
     }
-    val selectedAccount = accountById[selectedAccountId]
     var showSearch by rememberSaveable { mutableStateOf(false) }
     var searchSourceBounds by remember { mutableStateOf<Rect?>(null) }
     var pendingSearchMessage by remember { mutableStateOf<MessageListRow?>(null) }
@@ -295,12 +292,19 @@ fun HomeScreen(
     BackHandler(enabled = chromeControllerEnabled && inSelectionMode) { clearSelection() }
 
     if (accounts.isEmpty()) {
-        Scaffold { padding ->
+        Scaffold(
+            topBar = {
+                Surface(color = MaterialTheme.bondSurfaces.chrome) {
+                    Box(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp, vertical = 6.dp)) {
+                        MainPageTopBar(title = tr("mail"))
+                    }
+                }
+            },
+        ) { padding ->
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(padding)
-                    .statusBarsPadding(),
+                    .padding(padding),
                 contentPadding = PaddingValues(24.dp),
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -364,12 +368,12 @@ fun HomeScreen(
     val glassBackdrop = rememberLayerBackdrop()
     val statusBarInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val topChromeHeight = statusBarInset + 68.dp
-    val effectiveChromeVisible = chromeVisible || inSelectionMode || searchOverlayActive
     val topChromeOffset = animateChromeOffset(
-        visible = effectiveChromeVisible,
+        visible = chromeVisible || inSelectionMode || searchOverlayActive,
         hiddenOffset = -topChromeHeight,
         label = "home-top-chrome-slide",
     )
+
 
     Box(
         modifier = Modifier
@@ -739,7 +743,8 @@ fun HomeScreen(
                                         "${if (selectedIds.isNotEmpty()) selectedIds.size else selectionDisplayCount} ${tr("selected_count")}",
                                         style = MaterialTheme.typography.titleLarge,
                                         fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.weight(1f),
+                                        modifier = Modifier.weight(1f).padding(horizontal =
+                                            if (glassEnabled) com.bond.mail.ui.theme.GlassTopBarDefaults.TitleSpacing - 4.dp else 0.dp),
                                         maxLines = 1,
                                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                                     )
@@ -851,9 +856,8 @@ fun HomeScreen(
                                 }
                             } else {
                                 MainPageTopBar(
-                                    title = selectedAccount?.displayName ?: tr("mail"),
+                                    title = tr("mail"),
                                     searchLabel = tr("search"),
-                                    onOpenDrawer = onOpenDrawer,
                                     onSearch = { pendingSearchMessage = null; showSearch = true },
                                     searchOverlayActive = searchOverlayActive,
                                     onSearchBoundsChanged = { searchSourceBounds = it },

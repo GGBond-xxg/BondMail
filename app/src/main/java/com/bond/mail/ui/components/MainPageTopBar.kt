@@ -5,7 +5,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -20,32 +19,35 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.bond.mail.data.settings.UiStyle
-import com.bond.mail.ui.i18n.tr
 import com.bond.mail.ui.motion.*
 import com.bond.mail.ui.theme.BondIcon as Icon
 import com.bond.mail.ui.theme.LocalUiStyle
+import com.bond.mail.ui.theme.GlassTopBarDefaults
 import com.bond.mail.ui.theme.bondSurfaces
 
-/** Mail and contacts share action geometry, press feedback and the search origin. */
+/** Shared main-page title geometry, branding and optional search/actions. */
 @Composable
 internal fun MainPageTopBar(
     title: String,
-    onOpenDrawer: () -> Unit,
-    onSearch: () -> Unit,
-    searchLabel: String,
-    searchOverlayActive: Boolean,
-    onSearchBoundsChanged: (Rect) -> Unit,
-    actions: @Composable RowScope.() -> Unit,
+    onSearch: (() -> Unit)? = null,
+    searchLabel: String = "",
+    searchOverlayActive: Boolean = false,
+    onSearchBoundsChanged: (Rect) -> Unit = {},
+    actions: @Composable RowScope.() -> Unit = {},
 ) {
     Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
-        TopActionButton(onClick = onOpenDrawer, containerColor = Color.Transparent) {
-            Icon(Icons.Default.Menu, contentDescription = tr("open_navigation_drawer"))
+        Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+            BondBrandIcon()
         }
-        Spacer(Modifier.width(8.dp))
-        Text(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f),
+        Text(title, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f)
+            // The transparent brand already has 8dp of space inside its slot.
+            .padding(
+                start = if (LocalUiStyle.current == UiStyle.LIQUID_GLASS) 4.dp else 0.dp,
+                end = if (LocalUiStyle.current == UiStyle.LIQUID_GLASS) GlassTopBarDefaults.TitleSpacing else 0.dp,
+            ),
             maxLines = 1, overflow = TextOverflow.Ellipsis)
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(if (LocalUiStyle.current == UiStyle.LIQUID_GLASS) 48.dp else 44.dp)
+            if (onSearch != null) Box(Modifier.size(if (LocalUiStyle.current == UiStyle.LIQUID_GLASS) 48.dp else 44.dp)
                 .onGloballyPositioned { onSearchBoundsChanged(it.boundsInRoot()) }, contentAlignment = Alignment.Center) {
                 if (!searchOverlayActive) TopActionButton(onClick = onSearch) {
                     Icon(Icons.Default.Search, contentDescription = searchLabel)

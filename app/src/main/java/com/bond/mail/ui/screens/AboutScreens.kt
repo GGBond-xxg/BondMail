@@ -96,7 +96,11 @@ import com.bond.mail.ui.theme.MiuixActionSetting
 import com.bond.mail.ui.theme.MiuixSettingsDivider
 import com.bond.mail.ui.theme.bondSurfaces
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
-import top.yukonga.miuix.kmp.basic.TopAppBar as MiuixTopAppBar
+import com.bond.mail.ui.theme.BondTopAppBar
+import com.bond.mail.ui.components.BondBrandIcon
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.asPaddingValues
 
 private const val PROJECT_HOME_URL = "https://github.com/GGBond-xxg/BondMail"
 
@@ -302,11 +306,7 @@ private fun AboutHeroCard() {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Image(
-                painter = painterResource(R.drawable.bondmail_icon_color),
-                contentDescription = null,
-                modifier = Modifier.size(64.dp).clip(RoundedCornerShape(18.dp)),
-            )
+            BondBrandIcon(size = 48.dp, glassIconSize = 40.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("BondMail", style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold)
@@ -524,8 +524,7 @@ private fun AboutPage(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.bondSurfaces.page)
-            .statusBarsPadding(),
+            .background(MaterialTheme.bondSurfaces.page),
     ) {
         PageTopBar(title, onBack)
         LazyColumn(
@@ -534,10 +533,10 @@ private fun AboutPage(
                 start = 16.dp,
                 end = 16.dp,
                 top = 8.dp,
-                bottom = 24.dp,
+                bottom = 24.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
             ),
             verticalArrangement = Arrangement.spacedBy(16.dp),
-            modifier = Modifier.fillMaxSize().navigationBarsPadding(),
+            modifier = Modifier.fillMaxSize(),
             content = content,
         )
     }
@@ -557,33 +556,14 @@ private fun LegalPage(
 
 @Composable
 private fun PageTopBar(title: String, onBack: () -> Unit) {
-    if (LocalUiStyle.current == UiStyle.MIUIX) {
-        MiuixTopAppBar(
-            title = title,
-            largeTitle = title,
-            defaultWindowInsetsPadding = false,
-            navigationIcon = {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("back"))
-                }
-            },
-        )
-        return
-    }
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconButton(onClick = onBack) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("back"))
-        }
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(start = 6.dp),
-        )
-    }
+    BondTopAppBar(
+        title = title,
+        navigationIcon = {
+            IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("back"))
+            }
+        },
+    )
 }
 
 @Composable

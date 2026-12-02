@@ -6,6 +6,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -22,10 +26,13 @@ internal object BottomDockDefaults {
     val PressHorizontalInset = 4.dp
     val IndicatorItemInset = (ItemHeight - IndicatorHeight) / 2
     val VerticalInset = (Height - ItemHeight) / 2
-    val BottomSpacing = 20.dp
+    // Keep a compact gap above the system bar without hugging the edge when it is hidden.
+    val BottomSpacing: Dp
+        @Composable get() = if (WindowInsets.navigationBars.getBottom(LocalDensity.current) > 0) 8.dp else 20.dp
     val AuxiliarySize = 48.dp
     val AuxiliaryEndPadding = 12.dp + (Height - AuxiliarySize) / 2
-    val OuterPadding = PaddingValues(start = 12.dp, top = 10.dp, end = 12.dp, bottom = BottomSpacing)
+    val OuterPadding: PaddingValues
+        @Composable get() = PaddingValues(start = 12.dp, top = 10.dp, end = 12.dp, bottom = BottomSpacing)
 }
 
 /** Preserve the native MIUIX capsule height; every theme uses icon-only navigation. */

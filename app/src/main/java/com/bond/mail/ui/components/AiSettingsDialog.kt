@@ -149,18 +149,22 @@ private fun AiSettingsPage(title: String, onDismiss: () -> Unit, dialog: Boolean
                 else if (dialog) MaterialTheme.bondSurfaces.popup else MaterialTheme.bondSurfaces.page,
             contentColor = MaterialTheme.colorScheme.onSurface,
         ) {
-            Column(if (dialog) Modifier else Modifier.systemBarsPadding()) {
+            Column(if (dialog) Modifier else Modifier.statusBarsPadding()) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     if (!dialog) IconButton(onClick = onDismiss) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("back"))
                     }
-                    Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f).padding(8.dp))
+                    Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f)
+                        .padding(
+                            start = if (LocalUiStyle.current == UiStyle.LIQUID_GLASS) GlassTopBarDefaults.TitleSpacing else if (dialog) 8.dp else 0.dp,
+                            end = if (LocalUiStyle.current == UiStyle.LIQUID_GLASS) GlassTopBarDefaults.TitleSpacing else 8.dp,
+                            top = 8.dp, bottom = 8.dp))
                     if (dialog) TextButton(onClick = onDismiss) { Text(tr("close")) }
                 }
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)) { content(); Spacer(Modifier.height(12.dp)) }
-                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).height(IntrinsicSize.Min),
+                Row(Modifier.fillMaxWidth().then(if (dialog) Modifier else Modifier.navigationBarsPadding()).padding(horizontal = 16.dp, vertical = 12.dp).height(IntrinsicSize.Min),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End, content = footer)
             }
         }

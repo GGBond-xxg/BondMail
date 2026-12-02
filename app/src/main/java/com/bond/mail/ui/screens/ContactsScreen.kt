@@ -49,6 +49,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.foundation.lazy.LazyListState
+import com.bond.mail.ui.motion.animateChromeOffset
 import com.bond.mail.ui.components.MainPageTopBar
 import com.bond.mail.ui.components.TopActionButton
 import com.bond.mail.ui.components.ExpandingSearchOverlay
@@ -85,7 +86,6 @@ import com.bond.mail.ui.i18n.tr
 import com.bond.mail.ui.motion.ObserveLazyListChromeVisibility
 import com.bond.mail.ui.motion.BondMotionDuration
 import com.bond.mail.ui.motion.BondMotionEasing
-import com.bond.mail.ui.motion.animateChromeOffset
 import com.bond.mail.ui.motion.animateToTopWithMomentum
 import com.bond.mail.ui.motion.bondMotionEnabled
 import com.bond.mail.ui.motion.bondStaggeredEntrance
@@ -111,7 +111,6 @@ fun ContactsScreen(
     container: AppContainer,
     settings: AppSettings,
     onCompose: (String) -> Unit,
-    onOpenDrawer: () -> Unit,
     chromeVisible: Boolean,
     onChromeVisibilityChanged: (Boolean) -> Unit,
     chromeControllerEnabled: Boolean = true,
@@ -217,6 +216,7 @@ fun ContactsScreen(
         hiddenOffset = -topChromeHeight,
         label = "contacts-top-chrome-slide",
     )
+
 
     val contactList: @Composable (Modifier, PaddingValues, LazyListState, Boolean) -> Unit = { listModifier, padding, state, searching ->
         val frequentContacts = if (searching) matchingSavedContacts else savedContacts
@@ -369,7 +369,6 @@ fun ContactsScreen(
                     MainPageTopBar(
                         title = tr("contacts"),
                         searchLabel = tr("search_contacts"),
-                        onOpenDrawer = onOpenDrawer,
                         onSearch = { pendingSearchAction = null; showSearch = true },
                         searchOverlayActive = searchOverlayActive,
                         onSearchBoundsChanged = { searchSourceBounds = it },

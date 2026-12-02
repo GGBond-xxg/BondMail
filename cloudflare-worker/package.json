@@ -2,7 +2,9 @@
   "name": "bondmail-push",
   "version": "1.0.0",
   "private": true,
+  "type": "module",
   "scripts": {
+    "test": "node --test",
     "deploy": "wrangler deploy",
     "migrate:remote": "wrangler d1 migrations apply bondmail-push-db --remote"
   },

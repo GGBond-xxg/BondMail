@@ -5,58 +5,134 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
-import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
+import androidx.test.uiautomator.UiDevice
+import com.bond.mail.data.model.visibleEmail
+import com.bond.mail.data.settings.UiStyle
+import com.bond.mail.ui.i18n.loadJsonStrings
+import com.bond.mail.widget.WidgetStore
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
-import java.util.regex.Pattern
 
-/** Runs against a configured test device; never adds, removes or changes a mailbox. */
+/** Uses existing mailboxes without creating, editing or deleting account data. */
 @RunWith(AndroidJUnit4::class)
 class DrawerNavigationTest {
-    @Test fun addMailboxReturnsToClosedInboxAfterCancelledBackPreview() {
-        val instrumentation = InstrumentationRegistry.getInstrumentation()
-        val device = UiDevice.getInstance(instrumentation)
-        val menu = By.desc(Pattern.compile("打开导航菜单|開啟導覽選單|Open navigation menu"))
-        val allMailboxes = By.text(Pattern.compile("所有邮箱|所有郵箱|All mailboxes"))
-        val add = By.text(Pattern.compile("添加邮箱|新增郵箱|Add mailbox"))
-        val provider = By.text(Pattern.compile("选择邮箱服务商|選擇郵箱服務商|Choose a mail provider"))
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            assertTrue("Requires a configured mailbox and unobstructed inbox", device.wait(Until.hasObject(menu), 20_000))
-            device.waitForIdle()
-            device.takeScreenshot(File(instrumentation.targetContext.getExternalFilesDir(null), "drawer-inbox-baseline.png"))
-            device.findObject(menu).click()
-            assertTrue(device.wait(Until.hasObject(allMailboxes), 5000))
-            device.waitForIdle()
-            device.takeScreenshot(File(instrumentation.targetContext.getExternalFilesDir(null), "drawer-open-baseline.png"))
-                val x = device.displayWidth / 3
-                repeat(3) { device.swipe(x, device.displayHeight * 4 / 5, x, device.displayHeight / 3, 25) }
-                assertFalse("Settings is redundant in the account drawer",
-                    device.hasObject(By.text(Pattern.compile("设置|設定|Settings"))))
-                repeat(3) { device.swipe(x, device.displayHeight / 3, x, device.displayHeight * 4 / 5, 25) }
-                assertTrue(device.wait(Until.hasObject(add), 5000))
-                device.findObject(add).click()
-                assertTrue(device.wait(Until.hasObject(provider), 7000))
-                android.os.SystemClock.sleep(700)
-                scenario.onActivity {
-                    it.onBackPressedDispatcher.dispatchOnBackStarted(BackEventCompat(0f, 700f, 0f, BackEventCompat.EDGE_LEFT))
-                    it.onBackPressedDispatcher.dispatchOnBackProgressed(BackEventCompat(300f, 700f, .75f, BackEventCompat.EDGE_LEFT))
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val context = instrumentation.targetContext
+    private val container = (context.applicationContext as MailApplication).container
+    private val device = UiDevice.getInstance(instrumentation)
+
+    @Test fun collapsingMainTitlesAndSettingsAccountSelection() = runBlocking {
+        val original = container.settings.settings.first()
+        val strings = loadJsonStrings(context, original.languageCode)
+        val store = WidgetStore(context)
+        val originalAccount = store.lastAccount()
+        val accounts = container.database.accountDao().allNow()
+        assertTrue("Requires an existing mailbox", accounts.isNotEmpty())
+        fun clickText(text: String) {
+            val node = device.wait(Until.findObject(By.text(text)), 7000)
+            assertNotNull("Visible text missing: $text", node)
+            node.click()
+        }
+        fun settle() { device.waitForIdle(); android.os.SystemClock.sleep(650) }
+        fun tab(key: String) {
+            val target = (device.findObjects(By.desc(strings.text(key))) + device.findObjects(By.text(strings.text(key))))
+                .maxBy { it.visibleBounds.centerY() }
+            var button = target
+            while (!button.isClickable && button.parent != null) button = button.parent
+            button.click()
+            settle()
+            device.takeScreenshot(File(context.getExternalFilesDir(null), "followup-main-after-tab-$key.png"))
+        }
+        fun headerTop(key: String): Int {
+            val deadline = android.os.SystemClock.uptimeMillis() + 5000
+            while (device.findObjects(By.text(strings.text(key))).none { it.visibleBounds.top < device.displayHeight / 4 } &&
+                android.os.SystemClock.uptimeMillis() < deadline) android.os.SystemClock.sleep(200)
+            val title = device.findObjects(By.text(strings.text(key)))
+                .minBy { it.visibleBounds.top }.visibleBounds
+            assertTrue("$key title must remain at the top", title.top < device.displayHeight / 4)
+            return title.top
+        }
+        fun assertHeaderHidden(key: String) {
+            assertTrue("$key header should hide after scrolling", device.findObjects(By.text(strings.text(key)))
+                .none { it.visibleBounds.top < device.displayHeight / 4 && it.visibleBounds.height() > 0 })
+        }
+        fun expandAccounts() {
+            checkNotNull(device.wait(Until.findObject(By.desc(strings.text("expand_accounts"))), 7000)).click()
+            settle()
+        }
+        fun swipeUp() { device.swipe(device.displayWidth / 2, device.displayHeight * 3 / 4,
+            device.displayWidth / 2, device.displayHeight / 3, 30); settle() }
+        fun swipeDown() { device.swipe(device.displayWidth / 2, device.displayHeight / 3,
+            device.displayWidth / 2, device.displayHeight * 3 / 4, 30); settle() }
+        fun screenshot(name: String) {
+            device.takeScreenshot(File(context.getExternalFilesDir(null), "followup-main-$name.png"))
+        }
+        try {
+            for (style in UiStyle.entries) {
+                container.settings.setUiStyle(style)
+                ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                    settle()
+                    val top = headerTop("mail")
+                    assertFalse(device.hasObject(By.desc(strings.text("open_navigation_drawer"))))
+                    screenshot("mail-$style")
+                    repeat(2) { swipeUp() }
+                    assertHeaderHidden("mail")
+                    screenshot("mail-scrolled-$style")
+                    repeat(2) { swipeDown() }
+                    tab("contacts")
+                    assertEquals(top, headerTop("contacts"))
+                    screenshot("contacts-$style")
+                    repeat(2) { swipeUp() }
+                    assertHeaderHidden("contacts")
+                    screenshot("contacts-scrolled-$style")
+                    repeat(2) { swipeDown() }
+                    tab("settings")
+                    assertEquals(top, headerTop("settings"))
+                    assertTrue(device.wait(Until.hasObject(By.desc(strings.text("expand_accounts"))), 7000))
+                    screenshot("settings-$style")
+                    repeat(3) { swipeUp() }
+                    assertHeaderHidden("settings")
+                    screenshot("settings-scrolled-$style")
+                    repeat(6) { swipeDown() }
+                    assertFalse("Account rows start collapsed", device.hasObject(By.text(accounts.first().visibleEmail)))
+                    accounts.take(2).forEach { account ->
+                        expandAccounts()
+                        clickText(account.visibleEmail)
+                        settle()
+                        assertEquals(account.id, store.lastAccount())
+                        assertEquals(top, headerTop("mail"))
+                        tab("settings")
+                    }
+                    expandAccounts()
+                    clickText(strings.text("all_mail"))
+                    settle()
+                    assertNull(store.lastAccount())
+                    assertEquals(top, headerTop("mail"))
+                    tab("settings")
+                    assertFalse(device.hasObject(By.text(strings.text("add_mailbox"))))
+                    checkNotNull(device.wait(Until.findObject(By.desc(strings.text("add_mailbox"))), 7000)).click()
+                    settle()
+                    assertTrue(device.wait(Until.hasObject(By.text(strings.text("select_provider_title"))), 7000))
+                    scenario.onActivity {
+                        it.onBackPressedDispatcher.dispatchOnBackStarted(BackEventCompat(0f, 700f, 0f, BackEventCompat.EDGE_LEFT))
+                        it.onBackPressedDispatcher.dispatchOnBackProgressed(BackEventCompat(300f, 700f, .75f, BackEventCompat.EDGE_LEFT))
+                        it.onBackPressedDispatcher.dispatchOnBackCancelled()
+                    }
+                    settle()
+                    device.pressBack()
+                    settle()
+                    assertEquals(top, headerTop("settings"))
+                    assertTrue(device.wait(Until.hasObject(By.text(strings.text("all_mailboxes"))), 7000))
                 }
-                android.os.SystemClock.sleep(350)
-                // Save the held preview for visual review; the card's shadow and scrim prevent
-                // a direct pixel comparison with the untransformed inbox screenshot.
-                device.takeScreenshot(File(instrumentation.targetContext.getExternalFilesDir(null), "drawer-add-back-preview.png"))
-                scenario.onActivity { it.onBackPressedDispatcher.dispatchOnBackCancelled() }
-                android.os.SystemClock.sleep(400)
-                assertTrue(device.hasObject(provider))
-                scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
-                assertTrue(device.wait(Until.hasObject(menu), 5000))
-                assertFalse(device.hasObject(allMailboxes))
-                android.os.SystemClock.sleep(600)
-                assertFalse("Drawer must remain closed after return", device.hasObject(allMailboxes))
-                device.takeScreenshot(File(instrumentation.targetContext.getExternalFilesDir(null), "drawer-add-returned.png"))
+            }
+        } finally {
+            container.settings.setUiStyle(original.uiStyle)
+            store.rememberAccount(originalAccount)
         }
     }
 }

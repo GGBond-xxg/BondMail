@@ -703,7 +703,10 @@ fun ComposeScreen(
                                 Text(
                                     tr("compose_mail"),
                                     style = MaterialTheme.typography.titleLarge,
-                                    modifier = Modifier.weight(1f),
+                                    modifier = Modifier.weight(1f).padding(horizontal =
+                                        if (glassEnabled) com.bond.mail.ui.theme.GlassTopBarDefaults.TitleSpacing - 6.dp else 0.dp),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                                 Box {
                                     BondIconButton(

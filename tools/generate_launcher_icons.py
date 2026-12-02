@@ -6,14 +6,16 @@ notification assets are not modified.
 """
 
 from pathlib import Path
+import math
 import re
 import xml.etree.ElementTree as ET
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, ImageColor
 
 ROOT = Path(__file__).resolve().parents[1]
 RES = ROOT / "app/src/main/res"
 ANDROID = "{http://schemas.android.com/apk/res/android}"
+AAPT = "{http://schemas.android.com/aapt}"
 VECTOR = RES / "drawable/bondmail_launcher_color.xml"
 SCALE = 16
 
@@ -44,18 +46,59 @@ def polygon(path):
 
 def render_art():
     art = Image.new("RGBA", (108*SCALE, 108*SCALE))
-    draw = ImageDraw.Draw(art)
     group = ET.parse(VECTOR).getroot().find("group")
     pivot_x = float(group.get(ANDROID + "pivotX", "0")) * SCALE
     pivot_y = float(group.get(ANDROID + "pivotY", "0")) * SCALE
     scale_x = float(group.get(ANDROID + "scaleX", "1"))
     scale_y = float(group.get(ANDROID + "scaleY", "1"))
     for path in group.findall("path"):
-        points = [((x-pivot_x)*scale_x+pivot_x, (y-pivot_y)*scale_y+pivot_y)
+        points = [(round((x-pivot_x)*scale_x+pivot_x), round((y-pivot_y)*scale_y+pivot_y))
                   for x, y in polygon(path.attrib[ANDROID + "pathData"])]
-        draw.polygon(points,
-                     fill=path.attrib[ANDROID + "fillColor"])
+        mask = Image.new("L", art.size)
+        draw = ImageDraw.Draw(mask)
+        stroke_width = float(path.get(ANDROID + "strokeWidth", "0"))
+        if stroke_width:
+            width = round(stroke_width * SCALE * scale_x)
+            draw.line(points, fill=255, width=width, joint="curve")
+            # Android uses round caps on open paths and round joins on the bowl.
+            radius = width / 2
+            endpoints = [] if path.get(ANDROID + "pathData").rstrip().endswith("Z") else (points[0], points[-1])
+            for x, y in endpoints:
+                draw.ellipse((x-radius, y-radius, x+radius, y+radius), fill=255)
+        else:
+            draw.polygon(points, fill=255)
+        gradient = path.find(f"{AAPT}attr/gradient")
+        if gradient is not None:
+            layer = sweep_gradient(gradient, art.size, mask.getbbox())
+        else:
+            color = path.get(ANDROID + ("strokeColor" if stroke_width else "fillColor"))
+            layer = Image.new("RGBA", art.size, color)
+        layer.putalpha(mask)
+        art.alpha_composite(layer)
     return art
+
+
+def sweep_gradient(gradient, size, bounds):
+    """Match VectorDrawable's clockwise sweep, starting on the positive X axis."""
+    center_x = float(gradient.get(ANDROID + "centerX")) * SCALE
+    center_y = float(gradient.get(ANDROID + "centerY")) * SCALE
+    stops = [(float(item.get(ANDROID + "offset")), ImageColor.getrgb(item.get(ANDROID + "color")))
+             for item in gradient.findall("item")]
+    # A small angular LUT keeps supersampled exports quick without extra dependencies.
+    palette = []
+    for i in range(4096):
+        t = i / 4095
+        left, right = next((a, b) for a, b in zip(stops, stops[1:]) if a[0] <= t <= b[0])
+        fraction = (t-left[0]) / (right[0]-left[0])
+        palette.append(tuple(round(a+(b-a)*fraction) for a, b in zip(left[1], right[1])) + (255,))
+    layer = Image.new("RGBA", size)
+    pixels = layer.load()
+    x0, y0, x1, y1 = bounds
+    for y in range(y0, y1):
+        for x in range(x0, x1):
+            angle = math.atan2(y+0.5-center_y, x+0.5-center_x) % math.tau
+            pixels[x, y] = palette[round(angle / math.tau * 4095)]
+    return layer
 
 
 def icon(art, size, shape="square", background="white"):
@@ -78,12 +121,25 @@ def icon(art, size, shape="square", background="white"):
 
 def main():
     ET.register_namespace("android", ANDROID[1:-1])
+    ET.register_namespace("aapt", AAPT[1:-1])
     mono = ET.parse(VECTOR)
     for path in mono.getroot().iter("path"):
-        path.set(ANDROID + "fillColor", "#FFFFFFFF")
+        for child in list(path):
+            path.remove(child)
+        path.set(ANDROID + ("strokeColor" if path.get(ANDROID + "strokeWidth") else "fillColor"), "#FFFFFFFF")
     ET.indent(mono, space="    ")
     mono.write(RES / "drawable/bondmail_launcher_monochrome.xml",
                encoding="utf-8", xml_declaration=True)
+    # Compact foreground used by in-app branding; shares the launcher paths.
+    brand = ET.parse(VECTOR)
+    for attribute in ("width", "height"):
+        brand.getroot().set(ANDROID + attribute, "56dp")
+    for attribute in ("viewportWidth", "viewportHeight"):
+        brand.getroot().set(ANDROID + attribute, "56")
+    brand.getroot().find("group").set(ANDROID + "translateX", "-26")
+    brand.getroot().find("group").set(ANDROID + "translateY", "-26")
+    ET.indent(brand, space="    ")
+    brand.write(RES / "drawable/bondmail_brand_foreground.xml", encoding="utf-8", xml_declaration=True)
     art = render_art()
     icon(art, 512).save(RES / "drawable-nodpi/bondmail_icon_color.png")
     for density, size in (("mdpi", 48), ("hdpi", 72), ("xhdpi", 96),

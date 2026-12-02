@@ -46,7 +46,9 @@ fun VerificationRulesScreen(onBack: () -> Unit) {
             BondTopAppBar(tr("verification_rules"), navigationIcon = {
                 BondIconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("back")) }
             })
-            LazyColumn(Modifier.weight(1f).navigationBarsPadding(), contentPadding = PaddingValues(20.dp),
+            LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(
+                start = 20.dp, end = 20.dp, top = 20.dp,
+                bottom = 20.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
                 verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 item {
                     Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.bondSurfaces.content) {

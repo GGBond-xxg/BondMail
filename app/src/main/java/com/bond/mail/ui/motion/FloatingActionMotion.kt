@@ -11,7 +11,8 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun floatingActionBottomPadding(chromeVisible: Boolean): Dp {
     val bottom by animateDpAsState(
-        targetValue = if (chromeVisible) 88.dp + (com.bond.mail.ui.theme.bottomDockHeight() - 52.dp) else 18.dp,
+        targetValue = com.bond.mail.ui.theme.BottomDockDefaults.BottomSpacing +
+            if (chromeVisible) com.bond.mail.ui.theme.bottomDockHeight() + 16.dp else 0.dp,
         animationSpec = tween(BondMotionDuration.ChromeReveal, easing = BondMotionEasing.Standard),
         label = "floating-action-bottom-padding",
     )

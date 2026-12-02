@@ -116,7 +116,7 @@ internal fun ReplySkillsScreen(onChanged: () -> Unit = {}, onDismiss: () -> Unit
     // Let the page container receive predictive progress when leaving the skills list.
     BackHandler(enabled = editing) { back() }
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.bondSurfaces.page) {
-        Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding()) {
+        Column(Modifier.fillMaxSize().imePadding()) {
             BondTopAppBar(title = tr(if (editing) "ai_edit_profile" else "ai_skills_title"), navigationIcon = {
                 BondIconButton(onClick = { back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("back")) }
             }, actions = {
@@ -124,7 +124,7 @@ internal fun ReplySkillsScreen(onChanged: () -> Unit = {}, onDismiss: () -> Unit
                     onClick = { importing = true; error = null }) { Icon(Icons.Default.Add, tr("ai_skill_import")) }
             })
             key(editing, editingId) {
-                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).then(if (editing) Modifier else Modifier.navigationBarsPadding()).padding(horizontal = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (editing) {
                         Text(tr("ai_skill_preview_note"), style = MaterialTheme.typography.bodyMedium,
@@ -192,7 +192,7 @@ internal fun ReplySkillsScreen(onChanged: () -> Unit = {}, onDismiss: () -> Unit
                     Spacer(Modifier.height(16.dp))
                 }
             }
-            if (editing) Button(modifier = Modifier.fillMaxWidth().padding(16.dp),
+            if (editing) Button(modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp),
                 enabled = name.isNotBlank() && content.isNotBlank() && content.length <= REPLY_SKILL_LIMIT,
                 onClick = {
                     try {

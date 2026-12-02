@@ -15,6 +15,9 @@ import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -108,6 +111,7 @@ fun ProviderPickerScreen(
     val horizontalInset = if (miuixLayout) 12.dp else 16.dp
     val providers = remember { ProviderRegistry.providers.filter { it.visibleInPicker } }
     Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         containerColor = MaterialTheme.bondSurfaces.page,
         topBar = {
             BondTopAppBar(
@@ -125,7 +129,8 @@ fun ProviderPickerScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .padding(horizontal = horizontalInset),
-            contentPadding = PaddingValues(top = 16.dp, bottom = 24.dp),
+            contentPadding = PaddingValues(top = 16.dp,
+                bottom = 24.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
         ) {
             itemsIndexed(providers, key = { _, provider -> provider.id }) { index, provider ->
                 val providerLabel = if (provider.id == "custom") tr("provider_other") else provider.label
@@ -241,6 +246,7 @@ fun AccountCredentialsScreen(
     val itemShape = if (miuixLayout) MaterialTheme.shapes.medium else MaterialTheme.shapes.large
 
     Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         containerColor = MaterialTheme.bondSurfaces.page,
         topBar = {
             BondTopAppBar(
@@ -259,7 +265,8 @@ fun AccountCredentialsScreen(
                 .padding(padding)
                 .padding(horizontal = horizontalInset),
             verticalArrangement = Arrangement.spacedBy(itemSpacing),
-            contentPadding = PaddingValues(top = 16.dp, bottom = 24.dp),
+            contentPadding = PaddingValues(top = 16.dp,
+                bottom = 24.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
         ) {
             item {
                 Surface(

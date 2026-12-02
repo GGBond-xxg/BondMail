@@ -1,6 +1,6 @@
 # 悬浮底部导航栏规范
 
-版本：1.5 · 2026-12-01
+版本：1.6 · 2026-12-02
 
 **MIUIX 新版覆盖项**：MIUIX 0.9.5-rc03 使用原生玻璃导航，54dp 高、仅图标、无可见文字、原生拖动与弹性选中块，右侧独立按钮同高；支持时透明模糊，否则实色回退。以下 52dp / 40dp / 44dp 参数与旧式按压透明度仅适用于 M3 和 Liquid Glass。外层宽度上限、底部留白、单一持久底栏规则仍共用。详见 [MIUIX 迁移规范](MIUIX_MIGRATION.md)。
 
@@ -14,7 +14,7 @@
 | 整组可见宽度上限 | 300dp | 导航 + 主题间距 + 同高动作按钮；整组水平居中 |
 | 外层布局宽度上限 | 324dp | 含左右各 12dp 留白；窄屏服从父级最大宽度 |
 | 右侧独立按钮 | 与导航同高、等宽 | M3 为拼接半药丸，其他主题为圆形；顶底对齐 |
-| 底部额外留白 | 20dp | 从系统导航栏安全区上边缘向上计算 |
+| 底部额外留白 | 系统导航栏可见时 8dp，否则 20dp | 从系统导航栏安全区上边缘向上计算；对照真机 Notes 缩减小白条上方留白 |
 | 导航项点击高度 | 48dp | 视觉缩小不能缩小触摸区域 |
 | 选中椭圆高度 | 40dp | M3 / Glass 使用；MIUIX 由原生组件管理 |
 | 选中椭圆上下留白 | 各 6dp | `(52 - 40) / 2` |
@@ -27,9 +27,10 @@
 屏幕底边至控件可见底边的距离：
 
 ```text
-bottomDistance = WindowInsets.navigationBars.bottom + 20dp
+spacing        = WindowInsets.navigationBars.bottom > 0 ? 8dp : 20dp
+bottomDistance = WindowInsets.navigationBars.bottom + spacing
 height         = bottomDockHeight() // MIUIX 54dp，其余 52dp
-rowHeight      = WindowInsets.navigationBars.bottom + 10dp + height + 20dp
+rowHeight      = WindowInsets.navigationBars.bottom + 10dp + height + spacing
 visibleWidth   = min(300dp, availableWidth - 24dp)
 gap            = M3 ? 2dp : 10dp
 capsuleWidth   = visibleWidth - gap - height
@@ -53,7 +54,7 @@ capsuleWidth   = visibleWidth - gap - height
 - 三种样式的主导航和邮件详情共用 `AppBottomDock`，尺寸只由 `BottomDockDefaults` 定义。`GlassMainDock` 和独立预览用的 `MessageActionDock` 只做转接，不再维护第二份布局。
 - Material 3：胶囊横向内边距 6dp、导航项左右 4dp、40dp 选中底形。MIUIX 内部选中块由原生 GlassNavigationBar 管理。
 - Liquid Glass：`LiquidBottomTabs` 保留同一个光学底层；选中透镜缩到 40dp，点击/图标采样层仍为 48dp。胶囊横向内边距仍为 4dp。
-- Glass 降级模式：使用同样的 52dp 高度和 20dp 底部留白；关闭特效不能改变布局尺寸。
+- Glass 降级模式：使用同样的 52dp 高度和自适应底部留白；关闭特效不能改变布局尺寸。
 - MIUIX / Glass 圆形动作按钮随高度同步缩小直径，以保持正圆；导航继续占据剩余宽度。三种主题均不显示文字标签，保留无障碍描述。
 
 ## 3. Compose 接入
@@ -94,7 +95,7 @@ Row(
 
 ## 5. 验收步骤
 
-1. 三种样式分别查看邮件、联系人、设置和邮件详情：整组可见宽度最多 300dp 并居中，胶囊与独立按钮均为 52dp 高，底边位于安全区上方 20dp。选中椭圆为 40dp 高，上下各 6dp 留白。
+1. 三种样式分别查看邮件、联系人、设置和邮件详情：整组可见宽度最多 300dp 并居中，胶囊与独立按钮均为 52dp 高，底边位于安全区上方 8dp（系统导航栏隐藏时为 20dp）。选中椭圆为 40dp 高，上下各 6dp 留白。
 2. 浅色、深色下检查选中项、图标、描边，至少 48dp 点击区域可用。
 3. 在 Glass 设置页向下滚动直到底栏隐藏，打开“桌面小组件”等子页面，返回后反向滚动让底栏出现。重复三次；后方文字应保持模糊，边缘折射应恢复。
 4. 底栏可见时直接进入子页面并返回；再次隐藏/显示，效果应一致。

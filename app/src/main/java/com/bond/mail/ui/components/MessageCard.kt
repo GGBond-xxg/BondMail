@@ -27,8 +27,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.StarBorder
 import com.bond.mail.ui.theme.BondIcon as Icon
@@ -44,6 +42,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -113,15 +114,23 @@ fun MessageCard(
         targetValue = if (message.unread) 1f else 0f,
         animationSpec = tween(readDuration), label = "mail-unread",
     )
+    // Avatars use secondaryContainer. A neutral state layer keeps the selected
+    // row distinct from the avatar instead of merging their two backgrounds.
+    val contentColor = MaterialTheme.bondSurfaces.content
+    val selectedColor = lerp(
+        contentColor,
+        MaterialTheme.colorScheme.onSurface,
+        if (contentColor.luminance() < 0.5f) 0.28f else 0.24f,
+    )
     val rowColor by animateColorAsState(
         targetValue = when {
-            selected -> MaterialTheme.colorScheme.secondaryContainer
+            selected -> selectedColor
             message.unread -> MaterialTheme.bondSurfaces.contentUnread
             else -> MaterialTheme.bondSurfaces.content
         },
         animationSpec = tween(readDuration), label = "mail-read-background",
     )
-    val readTextColor = lerp(
+    val readTextColor = if (selected) MaterialTheme.colorScheme.onSurface else lerp(
         MaterialTheme.colorScheme.onSurfaceVariant, MaterialTheme.colorScheme.onSurface,
         unreadFraction,
     )
@@ -150,7 +159,7 @@ fun MessageCard(
     }
 
     GroupedListSurface(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().semantics { this.selected = selected },
         shape = shape,
         containerColor = rowColor,
         selected = selected,
@@ -179,34 +188,22 @@ fun MessageCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(modifier = Modifier.size(avatarSize + 4.dp), contentAlignment = Alignment.Center) {
-                    if (selectionMode) {
-                        Icon(
-                            imageVector = if (selected) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
-                            contentDescription = null,
-                            modifier = Modifier.size(avatarSize),
-                            tint = if (selected) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
+                    ContactAvatar(
+                        name = primaryLabel,
+                        email = if (outgoing) message.recipients else message.senderAddress,
+                        customText = contactAvatarText,
+                        size = avatarSize,
+                        monet = monetBrandIcons,
+                        messageSubject = if (outgoing) "" else message.subject,
+                        onAvatarClick = onOpen,
+                        onAvatarLongClick = onLongClick.takeIf { selectionMode },
+                    )
+                    if (account != null) {
+                        AccountBadge(
+                            account = account,
+                            size = 18.dp,
+                            modifier = Modifier.align(Alignment.BottomEnd),
                         )
-                    } else {
-                        ContactAvatar(
-                            name = primaryLabel,
-                            email = if (outgoing) message.recipients else message.senderAddress,
-                            customText = contactAvatarText,
-                            size = avatarSize,
-                            monet = monetBrandIcons,
-                            messageSubject = if (outgoing) "" else message.subject,
-                            onAvatarClick = onOpen,
-                        )
-                        if (account != null) {
-                            AccountBadge(
-                                account = account,
-                                size = 18.dp,
-                                modifier = Modifier.align(Alignment.BottomEnd),
-                            )
-                        }
                     }
                 }
 
@@ -254,7 +251,8 @@ fun MessageCard(
                                 fontSize = 14.sp,
                                 lineHeight = 18.sp,
                             ),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.88f),
+                            color = (if (selected) MaterialTheme.colorScheme.onSurface
+                                else MaterialTheme.colorScheme.onSurfaceVariant).copy(alpha = 0.88f),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -293,7 +291,8 @@ fun MessageCard(
                             softWrap = false,
                             style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
                             fontWeight = FontWeight.Normal,
-                            color = lerp(MaterialTheme.colorScheme.onSurfaceVariant, MaterialTheme.colorScheme.primary, unreadFraction),
+                            color = if (selected) MaterialTheme.colorScheme.onSurface
+                                else lerp(MaterialTheme.colorScheme.onSurfaceVariant, MaterialTheme.colorScheme.primary, unreadFraction),
                             maxLines = 1,
                         )
                     }
