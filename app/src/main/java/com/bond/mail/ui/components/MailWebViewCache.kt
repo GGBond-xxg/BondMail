@@ -25,6 +25,7 @@ internal data class MailWebHeader(
     val avatarSvg: String? = null,
     val monetBrandIcons: Boolean = true,
     val attachments: List<MailAttachmentInfo> = emptyList(),
+    val tableScrollHint: String = "",
 )
 
 internal enum class MailDocumentLayout {
@@ -516,8 +517,6 @@ internal object MailWebViewCache {
         val senderNameLineHeightCssPx = formatCssNumber(20f * fontScale)
         val dateFontSizeCssPx = formatCssNumber(12f * fontScale)
         val dateLineHeightCssPx = formatCssNumber(16f * fontScale)
-        val paperclipFontSizeCssPx = formatCssNumber(14f * fontScale)
-        val paperclipLineHeightCssPx = formatCssNumber(16f * fontScale)
         val addressFontSizeCssPx = formatCssNumber(12f * fontScale)
         val addressLineHeightCssPx = formatCssNumber(16f * fontScale)
         val recipientFontSizeCssPx = formatCssNumber(12f * fontScale)
@@ -867,18 +866,11 @@ internal object MailWebViewCache {
               }
               #bondmail-message-header .bondmail-details-row{
                 display:flex!important;align-items:flex-start!important;gap:8px!important;
-                min-height:${MailHeaderSpacing.ATTACHMENT_TARGET}px!important;min-width:0!important;width:100%!important
+                min-height:0!important;min-width:0!important;width:100%!important
               }
               #bondmail-message-header .bondmail-addresses{
                 display:flex!important;flex-direction:column!important;gap:1px!important;
                 flex:1!important;min-width:0!important
-              }
-              #bondmail-message-header .bondmail-header-paperclip{
-                display:flex!important;align-items:center!important;justify-content:center!important;
-                flex:0 0 ${MailHeaderSpacing.ATTACHMENT_TARGET}px!important;
-                width:${MailHeaderSpacing.ATTACHMENT_TARGET}px!important;height:${MailHeaderSpacing.ATTACHMENT_TARGET}px!important;
-                font-size:${paperclipFontSizeCssPx}px!important;
-                line-height:${paperclipLineHeightCssPx}px!important;color:$mutedCss!important;white-space:nowrap!important
               }
               #bondmail-message-header .bondmail-address{
                 display:block!important;max-width:100%!important;
@@ -2318,9 +2310,10 @@ internal object MailWebViewCache {
         viewportWidthCssPx: Int,
         fontScale: Float,
     ): String = buildString {
-        append("layout-v59|")
+        append("layout-v60|")
         append(key)
         append("|display=").append(header.displayMode)
+        append("|tableHint=").append(header.tableScrollHint)
         append("|subject=").append(header.subject.hashCode())
         append("|domain=").append(header.senderAddress.substringAfterLast('@', "").lowercase())
         append("|sender=").append(header.senderName.hashCode())
@@ -2347,6 +2340,8 @@ internal object MailWebViewCache {
     private fun wrapMessageCard(body: Element, header: MailWebHeader, contentInset: Int) {
         val originalNodes = body.childNodes().toList()
         val messageBody = Element("div").attr("id", "bondmail-message-body")
+            .attr("data-bondmail-display-mode", header.displayMode.name)
+            .attr("data-bondmail-table-hint", header.tableScrollHint)
         when (header.displayMode) {
             MailDisplayMode.LIGHT -> messageBody.attr("style", "background:#fff!important;color:#202124!important;color-scheme:light!important")
             MailDisplayMode.ORIGINAL -> messageBody.attr("style", "background:#fff;color:#202124;" + body.attr("style"))
@@ -2380,12 +2375,6 @@ internal object MailWebViewCache {
                     .appendChild(Element("div").addClass("bondmail-address").text(header.senderAddress))
                     .appendChild(Element("div").addClass("bondmail-muted").text(header.recipient)),
             )
-        if (header.attachments.isNotEmpty()) detailsRow.appendChild(
-            Element("span")
-                .addClass("bondmail-header-paperclip")
-                .attr("aria-label", if (header.attachments.isNotEmpty()) "attachment" else "")
-                .text(if (header.attachments.isNotEmpty()) "📎" else ""),
-        )
         return Element("section")
             .attr("id", "bondmail-message-header")
             .appendChild(

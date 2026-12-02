@@ -30,7 +30,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -83,6 +83,7 @@ import com.bond.mail.data.db.ACCOUNT_DISPLAY_NAME_MAX_LENGTH
 import com.bond.mail.data.model.ProviderRegistry
 import com.bond.mail.ui.AddAccountViewModel
 import com.bond.mail.ui.components.GroupedListSurface
+import com.bond.mail.ui.components.MailContentDefaults
 import com.bond.mail.ui.components.ProviderAvatar
 import com.bond.mail.ui.i18n.tr
 import com.bond.mail.ui.theme.bondSurfaces
@@ -105,8 +106,7 @@ fun ProviderPickerScreen(
 ) {
     val miuixLayout = LocalUiStyle.current == UiStyle.MIUIX
     val horizontalInset = if (miuixLayout) 12.dp else 16.dp
-    val itemSpacing = if (miuixLayout) 12.dp else 13.dp
-    val itemShape = if (miuixLayout) MaterialTheme.shapes.medium else MaterialTheme.shapes.large
+    val providers = remember { ProviderRegistry.providers.filter { it.visibleInPicker } }
     Scaffold(
         containerColor = MaterialTheme.bondSurfaces.page,
         topBar = {
@@ -125,13 +125,14 @@ fun ProviderPickerScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .padding(horizontal = horizontalInset),
-            verticalArrangement = Arrangement.spacedBy(itemSpacing),
+            contentPadding = PaddingValues(top = 16.dp, bottom = 24.dp),
         ) {
-            items(ProviderRegistry.providers.filter { it.visibleInPicker }, key = { it.id }) { provider ->
+            itemsIndexed(providers, key = { _, provider -> provider.id }) { index, provider ->
                 val providerLabel = if (provider.id == "custom") tr("provider_other") else provider.label
                 GroupedListSurface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = itemShape,
+                    shape = MailContentDefaults.itemShape(index, providers.size),
+                    showDivider = index < providers.lastIndex,
                     containerColor = MaterialTheme.bondSurfaces.content,
                     onClick = { onProviderSelected(provider.id) },
                 ) {
@@ -159,7 +160,6 @@ fun ProviderPickerScreen(
                     }
                 }
             }
-            item { Spacer(Modifier.height(24.dp)) }
         }
     }
 }
@@ -259,6 +259,7 @@ fun AccountCredentialsScreen(
                 .padding(padding)
                 .padding(horizontal = horizontalInset),
             verticalArrangement = Arrangement.spacedBy(itemSpacing),
+            contentPadding = PaddingValues(top = 16.dp, bottom = 24.dp),
         ) {
             item {
                 Surface(

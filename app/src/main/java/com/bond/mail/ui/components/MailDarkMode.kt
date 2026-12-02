@@ -3,8 +3,8 @@ package com.bond.mail.ui.components
 import android.webkit.WebView
 
 /** Run before the visual-state fence. No sender code or mail text is evaluated. */
-internal fun WebView.applyMailDarkMode(onComplete: () -> Unit) {
-    evaluateJavascript(MAIL_DARK_MODE_SCRIPT) { onComplete() }
+internal fun WebView.applyMailPresentation(onComplete: () -> Unit) {
+    evaluateJavascript(MAIL_LAYOUT_REPAIR_SCRIPT + "\n" + MAIL_DARK_MODE_SCRIPT) { onComplete() }
 }
 
 /**

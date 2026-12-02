@@ -163,7 +163,7 @@ import com.bond.mail.ui.components.MailHeaderSpacing
 import com.bond.mail.ui.components.contactLogoSvgMarkup
 import com.bond.mail.ui.components.MailWebViewCache
 import com.bond.mail.ui.components.MailWebViewPool
-import com.bond.mail.ui.components.applyMailDarkMode
+import com.bond.mail.ui.components.applyMailPresentation
 import com.bond.mail.ui.components.configureMailZoom
 import com.bond.mail.ui.components.mailBodyZoomController
 import com.bond.mail.ui.components.zoomMailBodyBy
@@ -454,10 +454,21 @@ fun DetailScreen(
     ) {
         currentMailHeader.copy(attachments = emptyList())
     }
-    val mailHeader = remember(stableHeaderBase, detailAttachments, translation.displayed, displayMode) {
-        stableHeaderBase.copy(displayMode = displayMode, attachments = detailAttachments, subject = translation.displayed?.subject?.takeIf { it.isNotBlank() } ?: stableHeaderBase.subject)
+    val tableScrollHint = tr("mail_table_scroll_hint")
+    val mailHeader = remember(stableHeaderBase, detailAttachments, translation.displayed, displayMode, tableScrollHint) {
+        stableHeaderBase.copy(displayMode = displayMode, attachments = detailAttachments,
+            tableScrollHint = tableScrollHint,
+            subject = translation.displayed?.subject?.takeIf { it.isNotBlank() } ?: stableHeaderBase.subject)
     }
     val headerLayout = rememberMailHeaderLayout(mailHeader.subject)
+    var hasPendingAttachments by remember(item.id) { mutableStateOf(false) }
+    LaunchedEffect(item.id, detailAttachments, downloadingAttachmentIndex) {
+        hasPendingAttachments = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            detailAttachments.withIndex().any { (index, info) ->
+                attachmentDownloadStore.downloadedUri(item.id, index, info) == null
+            }
+        }
+    }
 
     val previewCandidate = remember(item.preview, item.bodyText) {
         item.preview
@@ -667,7 +678,6 @@ fun DetailScreen(
                     previewText = "",
                     topContentInset = messageContentTopInset,
                     headerContentVisible = true,
-                    onAttachmentsClick = ::openAttachments,
                     modifier = Modifier.fillMaxSize(),
                 )
             }
@@ -683,7 +693,6 @@ fun DetailScreen(
                         previewText = previewText,
                         topContentInset = messageContentTopInset,
                         headerContentVisible = true,
-                        onAttachmentsClick = ::openAttachments,
                         modifier = Modifier.fillMaxSize(),
                     )
                     Surface(
@@ -778,7 +787,6 @@ fun DetailScreen(
                     onTopPullDelta = updateTopPull,
                     onTopPullRelease = releaseTopPull,
                     webView = activeMailWebView,
-                    onAttachmentsClick = ::openAttachments,
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(
@@ -997,6 +1005,11 @@ fun DetailScreen(
             ) {
                 MessageTranslationActions(translation, enabled = !bodyLoading && !bodyLoadFailed,
                     feedback = copyFeedback,
+                    attachmentAction = if (hasPendingAttachments) {
+                        { MessageFloatingIconAction(Icons.Default.AttachFile, tr("download_attachments"),
+                            enabled = !bodyLoading && downloadingAttachmentIndex == null,
+                            onClick = ::openAttachments) }
+                    } else null,
                     verificationAction = if (verificationCode != null) {
                         { VerificationCodeAction(item, container, onResult = { copied ->
                             copyFeedback = context.getString(if (copied) com.bond.mail.R.string.verification_code_copied
@@ -1008,12 +1021,12 @@ fun DetailScreen(
                         { MessageFloatingIconAction(Icons.Default.RestartAlt, tr("mail_zoom_reset"),
                             onClick = { activeMailWebView?.resetMailZoom() }) }
                     } else null,
-                    extraAction = {
-                        if (hasRemoteImages && !loadImages) RemoteImageFloatingButton(onClick = {
+                    extraAction = if (hasRemoteImages && !loadImages) {
+                        { RemoteImageFloatingButton(onClick = {
                             loadImages = true
                             scope.launch { container.repository.allowRemoteImages(item.id) }
-                        })
-                    })
+                        }) }
+                    } else null)
             }
             // Standalone previews/tests can render the same component. The application instead
             // keeps its one dock above NavHost and only updates the registered actions above.
@@ -1092,6 +1105,7 @@ internal fun MessageTranslationActions(translation: InlineMailTranslationState, 
     extraAction: (@Composable () -> Unit)? = null,
     verificationAction: (@Composable () -> Unit)? = null,
     zoomResetAction: (@Composable () -> Unit)? = null,
+    attachmentAction: (@Composable () -> Unit)? = null,
     feedback: String? = null) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (feedback != null || translation.busy || translation.error != null) Box(modifier =
@@ -1101,17 +1115,19 @@ internal fun MessageTranslationActions(translation: InlineMailTranslationState, 
                 else tr(translation.error!!), modifier = Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurface)
         }
-        // Zoom reset has its own trailing row; image loading stays at the lower leading edge.
-        if (zoomResetAction != null) Row(
+        // Optional image loading and zoom reset stay above the four stable bottom slots.
+        if (zoomResetAction != null || extraAction != null) Row(
             Modifier.fillMaxWidth().padding(end = (com.bond.mail.ui.theme.bottomDockHeight() - 48.dp) / 2),
             horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            zoomResetAction()
-        }
-        // Fixed slots, right to left: translate/cancel, copy code, restore original.
-        Row(Modifier.fillMaxWidth().padding(end = (com.bond.mail.ui.theme.bottomDockHeight() - 48.dp) / 2), verticalAlignment = Alignment.CenterVertically) {
             extraAction?.invoke()
+            Spacer(Modifier.weight(1f))
+            zoomResetAction?.invoke()
+        }
+        // Fixed slots: download attachments, restore original, copy code, translate/cancel.
+        Row(Modifier.fillMaxWidth().padding(end = (com.bond.mail.ui.theme.bottomDockHeight() - 48.dp) / 2), verticalAlignment = Alignment.CenterVertically) {
+            if (attachmentAction != null) attachmentAction() else Spacer(Modifier.size(48.dp))
             Spacer(Modifier.weight(1f))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (translation.displayed != null) MessageFloatingIconAction(
@@ -1821,11 +1837,10 @@ internal fun MailHtmlView(
                                     return
                                 }
 
-                                // Resolve sender CSS and repair night contrast beneath the placeholder,
-                                // then fence the adapted pixels. Light/original documents are a no-op.
-                                view.applyMailDarkMode {
+                                // Repair collapsed text flows and night contrast before revealing pixels.
+                                view.applyMailPresentation {
                                     if (holder.contentKey != committedContentKey ||
-                                        holder.contentGeneration != generation) return@applyMailDarkMode
+                                        holder.contentGeneration != generation) return@applyMailPresentation
                                     // Both commit and finish callbacks must cross the same visual-state
                                     // fence. This waits for local HTML, not remote image downloads.
                                     runCatching {
@@ -2146,11 +2161,10 @@ internal fun rememberMailHeaderLayout(subject: String): MailHeaderLayout {
             (finalMeasure.size.height + MailHeaderSpacing.SUBJECT_TOP.dp.roundToPx() +
                 MailHeaderSpacing.SUBJECT_BOTTOM.dp.roundToPx()).toDp()
         }.coerceAtLeast(48.dp)
-        // Keep the date on the first row's trailing edge. The attachment target lives beside
-        // the two address lines; reserve that row's height even before MIME metadata arrives.
+        // Attachment actions live in the bottom row; the header only needs its address lines.
         val senderContentHeight = maxOf(MailHeaderSpacing.NAME_ROW.toFloat(), 20f * fontScale) +
             MailHeaderSpacing.DETAILS_GAP +
-            maxOf(MailHeaderSpacing.ATTACHMENT_TARGET.toFloat(), 32f * fontScale + 1f)
+            (32f * fontScale + 1f)
         val senderBlockHeight = senderContentHeight.dp +
             (MailHeaderSpacing.SENDER_TOP + MailHeaderSpacing.SENDER_BOTTOM).dp
 
@@ -2173,7 +2187,6 @@ private fun MailStableHeaderOverlay(
     onTopPullDelta: (Float) -> Float,
     onTopPullRelease: () -> Unit,
     webView: WebView?,
-    onAttachmentsClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val latestWebView by rememberUpdatedState(webView)
@@ -2244,7 +2257,7 @@ private fun MailStableHeaderOverlay(
                 header = header,
                 headerLayout = headerLayout,
                 contentVisible = true,
-                onAttachmentsClick = onAttachmentsClick,
+
             )
         }
     }
@@ -2259,7 +2272,6 @@ internal fun MailDocumentPlaceholder(
     topContentInset: Dp,
     horizontalContentInset: Dp = 12.dp,
     headerContentVisible: Boolean = true,
-    onAttachmentsClick: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val skeleton = MaterialTheme.colorScheme.surfaceVariant
@@ -2286,7 +2298,7 @@ internal fun MailDocumentPlaceholder(
                 header = header,
                 headerLayout = headerLayout,
                 contentVisible = headerContentVisible,
-                onAttachmentsClick = onAttachmentsClick,
+
             )
             // Do not suggest a body height or paint a card before its HTML dimensions are known.
             // This area is continuous with the page; the actual document fades in over it.
@@ -2424,7 +2436,6 @@ internal fun MailInformationHeader(
     header: MailWebHeader,
     headerLayout: MailHeaderLayout,
     contentVisible: Boolean = true,
-    onAttachmentsClick: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxWidth()) {
@@ -2434,7 +2445,7 @@ internal fun MailInformationHeader(
                 .background(MaterialTheme.bondSurfaces.content),
         ) {
             MailSubjectHeader(header, headerLayout, contentVisible)
-            MailSenderHeaderContent(header, headerLayout, contentVisible, onAttachmentsClick)
+            MailSenderHeaderContent(header, headerLayout, contentVisible)
         }
         Spacer(Modifier.height(MailHeaderSpacing.BODY_GAP.dp))
     }
@@ -2470,7 +2481,6 @@ private fun MailSenderHeaderContent(
     header: MailWebHeader,
     headerLayout: MailHeaderLayout,
     contentVisible: Boolean,
-    onAttachmentsClick: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -2525,7 +2535,7 @@ private fun MailSenderHeaderContent(
                 )
             }
             Row(
-                modifier = Modifier.fillMaxWidth().heightIn(min = MailHeaderSpacing.ATTACHMENT_TARGET.dp),
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.Top,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -2547,21 +2557,6 @@ private fun MailSenderHeaderContent(
                         letterSpacing = 0.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                // Keep attachments below the date so late MIME metadata cannot move its edge.
-                if (header.attachments.isNotEmpty()) Box(
-                    modifier = Modifier
-                        .size(MailHeaderSpacing.ATTACHMENT_TARGET.dp)
-                        .clip(CircleShape)
-                        .clickable(onClick = onAttachmentsClick),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.AttachFile,
-                        contentDescription = tr("attachments"),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(19.dp),
                     )
                 }
             }

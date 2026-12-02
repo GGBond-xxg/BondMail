@@ -3,6 +3,10 @@ package com.bond.mail.ui.components
 import com.bond.mail.ui.theme.BondCheckbox as Checkbox
 import com.bond.mail.ui.theme.BondRadioButton as RadioButton
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -11,6 +15,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.bond.mail.data.settings.*
 import com.bond.mail.ui.i18n.tr
@@ -54,27 +60,64 @@ fun SenderIconDialog(sender: String, onDismiss: () -> Unit) {
 @Composable
 fun MailDisplayModeDialog(sender: String, mode: MailDisplayMode, onSelect: (MailDisplayMode) -> Unit, onDismiss: () -> Unit) {
     val store = MailPresentationStore.get(LocalContext.current)
-    var selected by remember { mutableStateOf(mode) }
-    var rememberSender by remember { mutableStateOf(false) }
+    var selected by remember(sender, mode) { mutableStateOf(mode) }
+    var rememberSender by remember(sender) { mutableStateOf(false) }
     BondAlertDialog(onDismissRequest = onDismiss,
         title = { Text(tr("mail_display_title")) },
         text = {
-            Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState())) {
-                MailDisplayMode.entries.forEach { value ->
-                    Choice(tr("mail_display_${value.name.lowercase()}"), selected == value) { selected = value }
+            Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    MailDisplayMode.entries.forEach { value ->
+                        val active = selected == value
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = if (active) MaterialTheme.colorScheme.primaryContainer
+                                else MaterialTheme.colorScheme.surfaceContainerHigh,
+                            contentColor = if (active) MaterialTheme.colorScheme.onPrimaryContainer
+                                else MaterialTheme.colorScheme.onSurface,
+                        ) {
+                            Row(
+                                Modifier.fillMaxWidth().selectable(active, role = Role.RadioButton) { selected = value }
+                                    .heightIn(min = 64.dp).padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(tr("mail_display_${value.name.lowercase()}"),
+                                        style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                                    Text(tr("mail_display_${value.name.lowercase()}_description"),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = if (active) MaterialTheme.colorScheme.onPrimaryContainer
+                                            else MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                RadioButton(selected = active, onClick = null, modifier = Modifier.size(24.dp))
+                            }
+                        }
+                    }
                 }
-                Row(Modifier.fillMaxWidth().clickable { rememberSender = !rememberSender }, verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = rememberSender, onCheckedChange = { rememberSender = it })
-                    Text(tr("mail_display_remember"), Modifier.weight(1f))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Row(Modifier.fillMaxWidth().toggleable(rememberSender, role = Role.Checkbox) { rememberSender = it }
+                    .heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                        Checkbox(checked = rememberSender, onCheckedChange = null, modifier = Modifier.size(24.dp))
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(tr("mail_display_remember"), style = MaterialTheme.typography.bodyMedium)
+                        Text(sender, style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    }
                 }
-                Text(sender, style = MaterialTheme.typography.bodySmall,
-                    maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                Spacer(Modifier.height(12.dp))
-                BondTextAction(text = tr("mail_display_reset"), modifier = Modifier.fillMaxWidth(), onClick = {
-                    store.set("display", sender, false, null)
-                    onSelect(MailDisplayMode.AUTO)
-                    onDismiss()
-                })
+                Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) {
+                        store.set("display", sender, false, null)
+                        onSelect(MailDisplayMode.AUTO)
+                        onDismiss()
+                    }.padding(horizontal = 8.dp, vertical = 12.dp), contentAlignment = Alignment.Center) {
+                    Text(tr("mail_display_reset"), style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.primary)
+                }
             }
         },
         confirmButton = { BondTextAction(text = tr("save"), onClick = {
