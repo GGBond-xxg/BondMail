@@ -15,7 +15,7 @@ import com.bond.mail.R
 import com.bond.mail.data.settings.UiStyle
 import com.bond.mail.ui.theme.LocalUiStyle
 
-/** Transparent foreground branding with compact bounds and theme tint in M3. */
+/** Theme-specific in-app branding, independent of the launcher artwork. */
 @Composable
 internal fun BondBrandIcon(modifier: Modifier = Modifier, size: Dp = 28.dp, glassIconSize: Dp = size) {
     val glass = LocalUiStyle.current == UiStyle.LIQUID_GLASS
@@ -24,7 +24,9 @@ internal fun BondBrandIcon(modifier: Modifier = Modifier, size: Dp = 28.dp, glas
         contentAlignment = Alignment.Center,
     ) {
         Image(
-            painter = painterResource(R.drawable.bondmail_brand_foreground),
+            painter = painterResource(
+                if (glass) R.drawable.bondmail_brand_glass else R.drawable.bondmail_brand_foreground,
+            ),
             contentDescription = null,
             modifier = Modifier.size(if (glass) glassIconSize else size),
             colorFilter = if (LocalUiStyle.current == UiStyle.MATERIAL3) {
