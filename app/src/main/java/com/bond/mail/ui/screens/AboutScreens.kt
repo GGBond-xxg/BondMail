@@ -1,5 +1,6 @@
 package com.bond.mail.ui.screens
 
+import com.bond.mail.ui.theme.BondDialogHost
 import com.bond.mail.ui.theme.BondPageScaffold
 import android.content.Intent
 import android.content.ClipData
@@ -251,7 +252,7 @@ fun SponsorshipScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val copied = tr("sponsor_copied")
     var qrWallet by remember { mutableStateOf<SponsorshipWallet?>(null) }
-    qrWallet?.let { wallet ->
+    BondDialogHost(qrWallet) { wallet ->
         AlertDialog(onDismissRequest = { qrWallet = null }, title = { Text(wallet.network) },
             text = {
                 Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {

@@ -86,7 +86,7 @@ fun VerificationRulesScreen(onBack: () -> Unit) {
                 }
             }
     }
-    editing?.let { rule ->
+    BondDialogHost(editing) { rule ->
         VerificationRuleEditor(rule, saving, failed, onDismiss = { if (!saving) { editing = null; failed = false } },
             onSave = { changed -> persist(rules.filterNot { it.id == changed.id } + changed, closeEditor = true) })
     }

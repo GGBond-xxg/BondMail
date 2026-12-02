@@ -1,5 +1,6 @@
 package com.bond.mail.ui.components
 
+import com.bond.mail.ui.theme.BondDialogHost
 import android.content.Context
 import android.graphics.Matrix as AndroidMatrix
 import android.graphics.Paint
@@ -117,7 +118,7 @@ fun BrandAvatar(
     val manual = (if (useStoredOverride) SenderPresentationRules.resolve(overrides, "icon", senderAddress) else null) ?: avatarChoice
     val glyph = AvatarChoice.glyph(manual)
     var categoryOpen by remember(senderAddress) { mutableStateOf(false) }
-    if (categoryOpen) SenderIconDialog(senderAddress) { categoryOpen = false }
+    BondDialogHost(categoryOpen) { SenderIconDialog(senderAddress) { categoryOpen = false } }
     val brand = remember(senderName, senderAddress, messageSubject, manual) {
         AvatarChoice.category(manual)?.let { BrandMatcher.Brand(it, "") } ?: BrandMatcher.match(senderName, senderAddress, messageSubject)
     }

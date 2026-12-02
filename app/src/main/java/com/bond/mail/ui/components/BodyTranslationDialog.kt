@@ -1,5 +1,6 @@
 package com.bond.mail.ui.components
 
+import com.bond.mail.ui.theme.BondDialogHost
 import com.bond.mail.ui.theme.BondDropdownMenuItem as DropdownMenuItem
 import com.bond.mail.ui.theme.BondLinearProgressIndicator as LinearProgressIndicator
 import com.bond.mail.ui.theme.BondDropdownMenu as DropdownMenu
@@ -83,7 +84,7 @@ internal fun BodyTranslationDialog(html: String?, plain: String, subject: String
         } catch (_: Exception) { error = "translation_network"
         } finally { busy = false }
     }
-    if (configure) TranslationSettingsDialog { configure = false; provider = store.translationProvider() }
+    BondDialogHost(configure) { TranslationSettingsDialog { configure = false; provider = store.translationProvider() } }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         BondServiceSurface(Modifier.padding(horizontal = 16.dp).widthIn(max = 600.dp).fillMaxWidth().fillMaxHeight(.9f)) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

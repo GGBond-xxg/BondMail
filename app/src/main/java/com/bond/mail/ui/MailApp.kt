@@ -1,5 +1,6 @@
 package com.bond.mail.ui
 
+import com.bond.mail.ui.theme.BondDialogHost
 import android.Manifest
 import android.app.Activity
 import android.app.PendingIntent
@@ -16,14 +17,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -53,6 +49,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AllInbox
@@ -1371,10 +1368,10 @@ fun MailApp(
 
                 com.bond.mail.ui.components.SendUndoNotice()
 
-                availableUpdate?.takeIf {
+                BondDialogHost(availableUpdate?.takeIf {
                     (currentRoute == MAIN || currentRoute == ABOUT) &&
                         !showPermissionGuide && !composeVisible
-                }?.let { update ->
+                }) { update ->
                     com.bond.mail.ui.components.UpdatePromptDialog(
                         update = update,
                         installer = updateInstaller,
@@ -1582,7 +1579,7 @@ private fun MainTabs(
 }
 
 @Composable
-private fun MailAccountsSettings(
+internal fun MailAccountsSettings(
     accounts: List<AccountEntity>,
     selectedAccountId: String?,
     onChooseMailbox: (String?, String) -> Unit,
@@ -1604,8 +1601,7 @@ private fun MailAccountsSettings(
     onDeleteAccount: (String) -> Unit,
     onReorderAccounts: (List<String>) -> Unit,
 ) {
-    var accountsExpanded by rememberSaveable { mutableStateOf(false) }
-    val accountMotionEnabled = bondMotionEnabled()
+    var accountPickerOpen by rememberSaveable { mutableStateOf(false) }
     val orderedAccounts = remember { mutableStateListOf<AccountEntity>().apply { addAll(accounts) } }
     var editTarget by remember { mutableStateOf<AccountEntity?>(null) }
     var editDisplayName by remember { mutableStateOf("") }
@@ -1664,109 +1660,58 @@ private fun MailAccountsSettings(
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth(),
-    ) {
-        AllMailboxesRow(
-            label = accounts.firstOrNull { it.id == selectedAccountId }?.displayName ?: tr("all_mailboxes"),
-            selected = false,
-            expanded = accountsExpanded,
-            showExpand = true,
-            onSelect = { accountsExpanded = !accountsExpanded },
-            onToggleExpanded = { accountsExpanded = !accountsExpanded },
+    MailboxChoiceRow(
+        label = accounts.firstOrNull { it.id == selectedAccountId }?.displayName ?: tr("all_mailboxes"),
+        selected = false,
+        opensPicker = true,
+        onSelect = { accountPickerOpen = true },
+    )
+    BondDialogHost(accountPickerOpen) {
+        AlertDialog(
+            onDismissRequest = { accountPickerOpen = false },
+            title = { Text(tr("mail_accounts")) },
+            text = {
+                // The selector scrolls independently without resizing the settings page.
+                // Presentation and dismissal belong to the shared theme adapter.
+                Column(Modifier.fillMaxWidth().heightIn(max = 480.dp).verticalScroll(rememberScrollState())) {
+                    MailboxChoiceRow(
+                        label = tr("all_mail"),
+                        selected = selectedAccountId == null,
+                        onSelect = { accountPickerOpen = false; onChooseMailbox(null, "INBOX") },
+                    )
+                    orderedAccounts.forEach { account -> key(account.id) {
+                        DraggableAccountRow(
+                            account = account,
+                            selected = selectedAccountId == account.id,
+                            orderedAccounts = orderedAccounts,
+                            maxReorderIndex = orderedAccounts.lastIndex,
+                            onSelect = { accountPickerOpen = false; onChooseMailbox(account.id, "INBOX") },
+                            onEdit = {
+                                accountPickerOpen = false
+                                editTarget = account
+                                editDisplayName = account.displayName
+                                editDisplayEmail = account.visibleEmail
+                                editAvatarText = account.avatarText.orEmpty()
+                                replacementSecret = ""
+                                editBusy = false
+                                editFailure = null
+                                pendingGoogleReauthorizationAccountId = null
+                                pendingGoogleReauthorizationDisplayName = ""
+                            },
+                            onDelete = { accountPickerOpen = false; deleteTarget = account },
+                            onDragStarted = {},
+                            onOrderCommitted = { onReorderAccounts(orderedAccounts.map { it.id }) },
+                        )
+                    } }
+                }
+            },
+            confirmButton = {
+                BondTextAction(text = tr("close"), onClick = { accountPickerOpen = false })
+            },
         )
-        val maxReorderIndex = orderedAccounts.lastIndex
-        @Composable
-        fun AccountRow(account: AccountEntity) {
-            DraggableAccountRow(
-                account = account,
-                selected = selectedAccountId == account.id,
-                orderedAccounts = orderedAccounts,
-                maxReorderIndex = maxReorderIndex,
-                onSelect = { accountsExpanded = false; onChooseMailbox(account.id, "INBOX") },
-                onEdit = {
-                    editTarget = account
-                    editDisplayName = account.displayName
-                    editDisplayEmail = account.visibleEmail
-                    editAvatarText = account.avatarText.orEmpty()
-                    replacementSecret = ""
-                    editBusy = false
-                    editFailure = null
-                    pendingGoogleReauthorizationAccountId = null
-                    pendingGoogleReauthorizationDisplayName = ""
-                },
-                onDelete = { deleteTarget = account },
-                onDragStarted = { accountsExpanded = true },
-                onOrderCommitted = { onReorderAccounts(orderedAccounts.map { it.id }) },
-            )
-        }
-        val expandedAccountEnter = if (accountMotionEnabled) {
-            expandVertically(
-                animationSpec = tween(
-                    durationMillis = BondMotionDuration.SharedAxis,
-                    easing = BondMotionEasing.EmphasizedDecelerate,
-                ),
-                expandFrom = Alignment.Top,
-            ) + slideInVertically(
-                animationSpec = tween(
-                    durationMillis = BondMotionDuration.ElementEnter,
-                    easing = BondMotionEasing.EmphasizedDecelerate,
-                ),
-                initialOffsetY = { -minOf(it / 4, 28) },
-            ) + fadeIn(
-                animationSpec = tween(
-                    durationMillis = BondMotionDuration.FadeThrough,
-                    easing = BondMotionEasing.EmphasizedDecelerate,
-                ),
-            )
-        } else {
-            expandVertically(animationSpec = snap(), expandFrom = Alignment.Top) +
-                fadeIn(animationSpec = snap())
-        }
-        val expandedAccountExit = if (accountMotionEnabled) {
-            shrinkVertically(
-                animationSpec = tween(
-                    durationMillis = BondMotionDuration.SharedAxis,
-                    easing = BondMotionEasing.EmphasizedAccelerate,
-                ),
-                shrinkTowards = Alignment.Top,
-            ) + slideOutVertically(
-                animationSpec = tween(
-                    durationMillis = BondMotionDuration.EffectShort,
-                    easing = BondMotionEasing.EmphasizedAccelerate,
-                ),
-                targetOffsetY = { -minOf(it / 5, 24) },
-            ) + fadeOut(
-                animationSpec = tween(
-                    durationMillis = BondMotionDuration.EffectShort,
-                    easing = BondMotionEasing.EmphasizedAccelerate,
-                ),
-            )
-        } else {
-            shrinkVertically(animationSpec = snap(), shrinkTowards = Alignment.Top) +
-                fadeOut(animationSpec = snap())
-        }
-        AnimatedVisibility(
-            visible = accountsExpanded,
-            enter = expandedAccountEnter,
-            exit = expandedAccountExit,
-        ) {
-            Column(Modifier.padding(start = 8.dp, end = 8.dp, bottom = 8.dp)) {
-                AllMailboxesRow(
-                    label = tr("all_mail"),
-                    selected = selectedAccountId == null,
-                    expanded = false,
-                    showExpand = false,
-                    onSelect = { accountsExpanded = false; onChooseMailbox(null, "INBOX") },
-                    onToggleExpanded = {},
-                )
-                orderedAccounts.forEach { account -> key(account.id) { AccountRow(account) } }
-            }
-        }
     }
 
-    editTarget?.let { account ->
+    BondDialogHost(editTarget) { account ->
         var authorizationExpanded by remember(account.id) { mutableStateOf(false) }
         val usesAppPassword = account.authType == AuthType.APP_PASSWORD.name
         val displayEmailValid = editDisplayEmail.trim().let { candidate ->
@@ -1993,7 +1938,7 @@ private fun MailAccountsSettings(
         )
     }
 
-    deleteTarget?.let { account ->
+    BondDialogHost(deleteTarget) { account ->
         AlertDialog(
             onDismissRequest = { deleteTarget = null },
             title = { Text(tr("confirm_delete_account_title")) },
@@ -2016,32 +1961,17 @@ private fun MailAccountsSettings(
 }
 
 @Composable
-internal fun AllMailboxesRow(
+internal fun MailboxChoiceRow(
     selected: Boolean,
-    expanded: Boolean,
-    showExpand: Boolean,
+    opensPicker: Boolean = false,
     onSelect: () -> Unit,
-    onToggleExpanded: () -> Unit,
-    label: String = tr("all_mailboxes"),
+    label: String,
 ) {
-    val motionEnabled = bondMotionEnabled()
-    val chevronRotation by animateFloatAsState(
-        targetValue = if (expanded) 180f else 0f,
-        animationSpec = if (motionEnabled) {
-            tween(
-                durationMillis = BondMotionDuration.SharedAxis,
-                easing = BondMotionEasing.EmphasizedDecelerate,
-            )
-        } else {
-            snap()
-        },
-        label = "settings-mailbox-chevron",
-    )
     Surface(
         onClick = onSelect,
         modifier = Modifier
             .fillMaxWidth()
-            .then(if (showExpand) Modifier else Modifier.padding(vertical = 3.dp))
+            .then(if (opensPicker) Modifier else Modifier.padding(vertical = 3.dp))
             .semantics { this.selected = selected },
         shape = RoundedCornerShape(18.dp),
         color = if (selected) MaterialTheme.colorScheme.secondaryContainer
@@ -2050,36 +1980,30 @@ internal fun AllMailboxesRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(if (showExpand) 56.dp else 68.dp)
-                .padding(start = 16.dp, end = if (showExpand) 4.dp else 6.dp),
+                .height(if (opensPicker) 56.dp else 68.dp)
+                .padding(start = 16.dp, end = if (opensPicker) 4.dp else 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(Modifier.size(if (showExpand) 24.dp else 42.dp), contentAlignment = Alignment.Center) {
-                Icon(if (showExpand) Icons.Default.AllInbox else Icons.Default.Email,
+            Box(Modifier.size(if (opensPicker) 24.dp else 42.dp), contentAlignment = Alignment.Center) {
+                Icon(if (opensPicker) Icons.Default.AllInbox else Icons.Default.Email,
                     contentDescription = null, modifier = Modifier.size(24.dp))
             }
             Text(
                 label,
-                style = if (showExpand) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall,
+                style = if (opensPicker) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .weight(1f)
-                    .padding(start = if (showExpand) 16.dp else 12.dp),
+                    .padding(start = if (opensPicker) 16.dp else 12.dp),
             )
-            if (showExpand) {
-                // Expanding accounts must not change the selected mailbox.
-                androidx.compose.material3.IconButton(
-                    onClick = onToggleExpanded,
-                    modifier = Modifier.size(48.dp),
-                ) {
-                    Icon(
-                        Icons.Default.ExpandMore,
-                        contentDescription = if (expanded) tr("collapse_accounts") else tr("expand_accounts"),
-                        modifier = Modifier.graphicsLayer { rotationZ = chevronRotation },
-                    )
+            if (opensPicker) {
+                // One click target: this opens a selector rather than expanding the card.
+                Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.ChevronRight, contentDescription = null)
                 }
             }
+
         }
     }
 }

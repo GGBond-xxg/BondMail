@@ -204,7 +204,7 @@ internal fun ReplySkillsScreen(onChanged: () -> Unit = {}, onDismiss: () -> Unit
             }
 
     }
-    if (importing) AlertDialog(onDismissRequest = { if (!busy) importing = false },
+    BondDialogHost(importing) { AlertDialog(onDismissRequest = { if (!busy) importing = false },
         title = { Text(tr("ai_skill_import")) }, text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(tr("ai_skill_preview_note"))
@@ -215,8 +215,8 @@ internal fun ReplySkillsScreen(onChanged: () -> Unit = {}, onDismiss: () -> Unit
                     importing = false; linkImport = true; url = ""
                 }) { Text(tr("ai_skill_from_link")) }
             }
-        }, confirmButton = { TextButton(onClick = { importing = false }) { Text(tr("cancel")) } })
-    if (linkImport) AlertDialog(onDismissRequest = { if (!busy) { linkImport = false; error = null } },
+        }, confirmButton = { TextButton(onClick = { importing = false }) { Text(tr("cancel")) } }) }
+    BondDialogHost(linkImport) { AlertDialog(onDismissRequest = { if (!busy) { linkImport = false; error = null } },
         title = { Text(tr("ai_skill_from_link")) }, text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(url, { url = it }, enabled = !busy, label = { Text(tr("ai_skill_url")) }, modifier = Modifier.fillMaxWidth())
@@ -227,11 +227,11 @@ internal fun ReplySkillsScreen(onChanged: () -> Unit = {}, onDismiss: () -> Unit
             val source = url; importText { fetchReplySkill(source) }
         }) { Text(tr("ai_skill_fetch")) } }, dismissButton = {
             TextButton(enabled = !busy, onClick = { linkImport = false; error = null }) { Text(tr("cancel")) }
-        })
-    if (showHelp) AlertDialog(onDismissRequest = { showHelp = false }, title = { Text(tr("ai_skill_help")) },
+        }) }
+    BondDialogHost(showHelp) { AlertDialog(onDismissRequest = { showHelp = false }, title = { Text(tr("ai_skill_help")) },
         text = { Text(tr("ai_skills_note"), Modifier.verticalScroll(rememberScrollState())) },
-        confirmButton = { TextButton(onClick = { showHelp = false }) { Text(tr("close")) } })
-    deleting?.let { item -> AlertDialog(onDismissRequest = { deleting = null }, title = { Text(tr("delete")) }, text = { Text(item.name) },
+        confirmButton = { TextButton(onClick = { showHelp = false }) { Text(tr("close")) } }) }
+    BondDialogHost(deleting) { item -> AlertDialog(onDismissRequest = { deleting = null }, title = { Text(tr("delete")) }, text = { Text(item.name) },
         confirmButton = { TextButton(onClick = {
             save(ReplySkills(skills.items.filterNot { it.id == item.id }, skills.activeId.takeUnless { it == item.id })); deleting = null
         }) { Text(tr("delete")) } }, dismissButton = { TextButton(onClick = { deleting = null }) { Text(tr("cancel")) } }) }

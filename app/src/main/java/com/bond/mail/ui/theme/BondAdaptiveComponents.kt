@@ -538,7 +538,7 @@ fun BondSearchField(
     }
 }
 
-/** AlertDialog-compatible slot API with a caller-owned MIUIX dialog lifecycle. */
+/** AlertDialog-compatible slots; use BondDialogHost at the caller's visibility boundary. */
 @Composable
 fun BondAlertDialog(
     onDismissRequest: () -> Unit,
@@ -587,18 +587,12 @@ fun BondAlertDialog(
         }
 
         UiStyle.MIUIX -> {
-            val show = remember { mutableStateOf(true) }
-            // WindowDialog owns the native dialog window; keep dismissal tied to the caller.
-            DisposableEffect(show) {
-                onDispose { show.value = false }
-            }
+            val visibility = LocalBondDialogVisibility.current
             val jsonStrings = LocalJsonStrings.current
             MiuixWindowDialog(
-                show = show.value,
-                onDismissRequest = {
-                    show.value = false
-                    onDismissRequest()
-                },
+                show = visibility?.visible ?: true,
+                onDismissRequest = onDismissRequest,
+                onDismissFinished = visibility?.onDismissFinished,
             ) {
                 CompositionLocalProvider(
                     LocalJsonStrings provides jsonStrings,

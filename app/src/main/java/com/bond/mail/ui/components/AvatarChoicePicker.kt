@@ -24,7 +24,7 @@ internal fun AvatarChoiceField(value: String?, onChange: (String?) -> Unit, name
             Text(tr("choose_avatar"), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
-    if (open) AvatarChoiceDialog(value, onChange = { onChange(it); open = false }, onDismiss = { open = false })
+    BondDialogHost(open) { AvatarChoiceDialog(value, onChange = { onChange(it); open = false }, onDismiss = { open = false }) }
 }
 
 @Composable

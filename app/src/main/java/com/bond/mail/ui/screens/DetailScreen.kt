@@ -1,5 +1,6 @@
 package com.bond.mail.ui.screens
 
+import com.bond.mail.ui.theme.BondDialogHost
 import com.bond.mail.ui.theme.BondTopChrome
 import com.bond.mail.data.settings.MailPresentationStore
 import com.bond.mail.data.settings.SenderPresentationRules
@@ -390,8 +391,8 @@ fun DetailScreen(
     var displayModeOpen by remember(messageId) { mutableStateOf(false) }
     var senderIconOpen by remember(messageId) { mutableStateOf(false) }
     val manualSenderIcon = SenderPresentationRules.resolve(presentationValues, "icon", item.senderAddress)
-    if (displayModeOpen) MailDisplayModeDialog(item.senderAddress, displayMode, { displayMode = it }) { displayModeOpen = false }
-    if (senderIconOpen) SenderIconDialog(item.senderAddress) { senderIconOpen = false }
+    BondDialogHost(displayModeOpen) { MailDisplayModeDialog(item.senderAddress, displayMode, { displayMode = it }) { displayModeOpen = false } }
+    BondDialogHost(senderIconOpen) { SenderIconDialog(item.senderAddress) { senderIconOpen = false } }
 
     val noSubjectLabel = tr("no_subject")
     val attachmentLabel = tr("attachment")
@@ -806,7 +807,7 @@ fun DetailScreen(
 
         }
 
-        if (attachmentListOpen) {
+        BondDialogHost(attachmentListOpen) {
             BondAlertDialog(
                 onDismissRequest = { attachmentListOpen = false },
                 title = { Text(tr("attachments")) },
@@ -858,7 +859,7 @@ fun DetailScreen(
             )
         }
 
-        attachmentDownloadPromptIndex?.let { index ->
+        BondDialogHost(attachmentDownloadPromptIndex) { index ->
             val attachment = detailAttachments.getOrNull(index)
             if (attachment != null) {
                 val downloading = downloadingAttachmentIndex == index
@@ -1034,7 +1035,7 @@ fun DetailScreen(
         }
     }
 
-    if (confirmDelete) {
+    BondDialogHost(confirmDelete) {
         BondAlertDialog(
             onDismissRequest = { confirmDelete = false },
             title = { Text(tr("confirm_delete_message_title")) },
@@ -1055,7 +1056,7 @@ fun DetailScreen(
         )
     }
 
-    externalUrl?.let { url ->
+    BondDialogHost(externalUrl) { url ->
         BondAlertDialog(
             onDismissRequest = { externalUrl = null },
             title = { Text(tr("open_external_link")) },

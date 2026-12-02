@@ -1,5 +1,6 @@
 package com.bond.mail.ui.screens
 
+import com.bond.mail.ui.theme.BondDialogHost
 import com.bond.mail.ui.theme.BondTopChrome
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
@@ -438,7 +439,7 @@ fun ContactsScreen(
                 horizontal = if (miuixLayout) 12.dp else 16.dp, vertical = 12.dp), searchListState, true)
         }
 
-        if (showAddContact) {
+        BondDialogHost(showAddContact) {
             BondAlertDialog(
                 onDismissRequest = { showAddContact = false },
                 title = {
@@ -543,7 +544,7 @@ fun ContactsScreen(
             )
         }
 
-        deleteContactTarget?.let { contact ->
+        BondDialogHost(deleteContactTarget) { contact ->
             BondAlertDialog(
                 onDismissRequest = {
                     if (!contactDeleting) deleteContactTarget = null

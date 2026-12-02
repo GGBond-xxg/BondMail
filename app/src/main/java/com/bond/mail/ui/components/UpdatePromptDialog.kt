@@ -144,7 +144,9 @@ internal fun UpdatePromptDialog(
     val style = LocalUiStyle.current
     val strings = LocalJsonStrings.current
     if (style == UiStyle.MIUIX) {
-        WindowDialog(show = true, onDismissRequest = onCancel) {
+        val visibility = com.bond.mail.ui.theme.LocalBondDialogVisibility.current
+        WindowDialog(show = visibility?.visible ?: true, onDismissRequest = onCancel,
+            onDismissFinished = visibility?.onDismissFinished) {
             CompositionLocalProvider(LocalContentColor provides MiuixTheme.colorScheme.onSurface,
                 LocalUiStyle provides style, LocalJsonStrings provides strings) { content() }
         }

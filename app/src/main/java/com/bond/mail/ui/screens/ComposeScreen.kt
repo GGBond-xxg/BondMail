@@ -1,5 +1,6 @@
 package com.bond.mail.ui.screens
 
+import com.bond.mail.ui.theme.BondDialogHost
 import com.bond.mail.data.mail.ForwardBody
 import android.content.Intent
 import android.net.Uri
@@ -776,7 +777,7 @@ fun ComposeScreen(
             )
         }
 
-        if (showDraftDecision) {
+        BondDialogHost(showDraftDecision) {
             BondAlertDialog(
                 onDismissRequest = { showDraftDecision = false },
                 title = { Text(tr("save_draft_title")) },

@@ -1,5 +1,6 @@
 package com.bond.mail.ui.components
 
+import com.bond.mail.ui.theme.BondDialogHost
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Key
@@ -72,9 +73,9 @@ internal fun rememberInlineMailTranslation(messageId: String, subject: String, h
         } catch (_: Exception) { state.error = "translation_network"
         } finally { state.busy = false }
     }
-    if (state.configure) TranslationSettingsDialog(initialProvider = state.provider, onProviderSaved = { savedProvider ->
+    BondDialogHost(state.configure) { TranslationSettingsDialog(initialProvider = state.provider, onProviderSaved = { savedProvider ->
         state.reset(); state.provider = savedProvider
-    }) { state.configure = false }
+    }) { state.configure = false } }
     return state
 }
 

@@ -1,5 +1,6 @@
 package com.bond.mail.ui.screens
 
+import com.bond.mail.ui.theme.BondDialogHost
 import com.bond.mail.ui.theme.BondTopChrome
 import androidx.activity.compose.BackHandler
 import top.yukonga.miuix.kmp.utils.overScrollVertical
@@ -945,7 +946,7 @@ fun HomeScreen(
             )
         }
 
-        if (confirmDeleteSelection) {
+        BondDialogHost(confirmDeleteSelection) {
             BondAlertDialog(
                 onDismissRequest = { confirmDeleteSelection = false },
                 title = {

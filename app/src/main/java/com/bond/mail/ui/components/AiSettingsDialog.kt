@@ -122,7 +122,7 @@ private fun AiSettingsContent(credentialStore: CredentialStore?, onSaved: () -> 
         }
         error?.let { Text(tr(it), color = MaterialTheme.colorScheme.error) }
     }
-    deleting?.let { target -> AlertDialog(onDismissRequest = { deleting = null }, title = { Text(tr("ai_delete_profile")) },
+    BondDialogHost(deleting) { target -> AlertDialog(onDismissRequest = { deleting = null }, title = { Text(tr("ai_delete_profile")) },
         text = { Text(target.name) }, confirmButton = { TextButton(onClick = {
             val remaining = profiles.entries.filterNot { it.id == target.id }
             // Do not silently switch future email uploads to a different provider after deletion.
@@ -284,7 +284,7 @@ private fun AiProfileEditor(initial: AiProfile?, onSave: (AiProfile) -> Unit, on
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         status?.let { Text(tr(it), style = MaterialTheme.typography.bodySmall) }
     }
-    if (picker) {
+    BondDialogHost(picker) {
         var search by remember { mutableStateOf("") }
         AlertDialog(onDismissRequest = { picker = false }, title = { Text(tr("ai_select_model")) }, text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

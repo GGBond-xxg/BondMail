@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.tappableElement
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Modifier
@@ -28,7 +29,11 @@ internal object BottomDockDefaults {
     val VerticalInset = (Height - ItemHeight) / 2
     // Keep a compact gap above the system bar without hugging the edge when it is hidden.
     val BottomSpacing: Dp
-        @Composable get() = if (WindowInsets.navigationBars.getBottom(LocalDensity.current) > 0) 8.dp else 20.dp
+        @Composable get() = when {
+            WindowInsets.navigationBars.getBottom(LocalDensity.current) == 0 -> 20.dp
+            WindowInsets.tappableElement.getBottom(LocalDensity.current) > 0 -> 8.dp
+            else -> 2.dp // Gesture handle: match the compact clearance of native File Manager.
+        }
     val AuxiliarySize = 48.dp
     val AuxiliaryEndPadding = 12.dp + (Height - AuxiliarySize) / 2
     val OuterPadding: PaddingValues

@@ -1,5 +1,6 @@
 package com.bond.mail.ui.screens
 
+import com.bond.mail.ui.theme.BondDialogHost
 import com.bond.mail.ui.theme.BondTopChrome
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
@@ -156,7 +157,7 @@ fun SettingsScreen(
     var toolsOpen by remember { mutableStateOf(false) }
     if (toolsOpen) com.bond.mail.ui.components.MailToolsDialog { toolsOpen = false }
     var translationSettingsOpen by remember { mutableStateOf(false) }
-    if (translationSettingsOpen) {
+    BondDialogHost(translationSettingsOpen) {
         com.bond.mail.ui.components.TranslationSettingsDialog { translationSettingsOpen = false }
     }
     val downloadFolderPicker = rememberLauncherForActivityResult(

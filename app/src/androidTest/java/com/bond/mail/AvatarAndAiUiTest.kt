@@ -17,7 +17,8 @@ import androidx.test.uiautomator.Until
 import com.bond.mail.data.ai.*
 import com.bond.mail.data.security.CredentialStore
 import com.bond.mail.data.settings.*
-import com.bond.mail.ui.AllMailboxesRow
+import com.bond.mail.ui.MailAccountsSettings
+import com.bond.mail.data.db.AccountEntity
 import com.bond.mail.ui.components.*
 import com.bond.mail.ui.i18n.JsonStringsProvider
 import com.bond.mail.ui.screens.ContactItem
@@ -270,51 +271,59 @@ class AvatarAndAiUiTest {
         }
     }
 
-    @Test fun allMailboxesSelectionAndExpansionAreIndependent() {
-        val selected = mutableStateOf(false)
-        val expanded = mutableStateOf(false)
-        val expandable = mutableStateOf(true)
-        var toggles = 0
+    @Test fun accountPickerKeepsPageStableAndSelectsAcrossThemes() {
+        val settings = mutableStateOf(AppSettings())
+        val selected = mutableStateOf<String?>(null)
         var selections = 0
+        val accounts = (1..5).map {
+            AccountEntity("test-$it", "custom", "reader$it@example.invalid", "Mailbox $it",
+                authType = "APP_PASSWORD", createdAt = 0L)
+        }
         launchScenario().use { scenario ->
             waitForContent(scenario)
             scenario.onActivity { activity -> activity.setContent {
-                BondMailTheme(AppSettings()) { JsonStringsProvider("en") {
+                BondMailTheme(settings.value) { JsonStringsProvider("en") {
                     Column(Modifier.fillMaxSize().statusBarsPadding()) {
-                        AllMailboxesRow(selected.value, expanded.value, expandable.value,
-                            onSelect = { selections++; selected.value = true },
-                            onToggleExpanded = { toggles++; expanded.value = !expanded.value })
+                        MailAccountsSettings(accounts, selected.value,
+                            onChooseMailbox = { id, folder ->
+                                assertEquals("INBOX", folder); selections++; selected.value = id
+                            },
+                            onSaveAccountSettings = { _, _, _, _, _, _ -> },
+                            onStartOAuthReauthorization = { _, _, _, _, _ -> },
+                            onFinishGoogleOAuthReauthorization = { _, _, _, _, _ -> },
+                            onDeleteAccount = {}, onReorderAccounts = {})
+                        androidx.compose.material3.Text("Settings stay in place")
                     }
                 } }
             } }
-            assertTrue(device.wait(Until.hasObject(By.text("All Mailboxes")), 7000))
-            click("All Mailboxes")
-            assertTrue(selected.value)
-            assertFalse(expanded.value)
-            assertEquals(1, selections)
-            assertEquals(0, toggles)
-            click("Show all mailboxes", description = true)
-            assertTrue(expanded.value)
-            assertEquals(1, toggles)
-            assertEquals(1, selections)
-            click("Collapse mailbox list", description = true)
-            assertFalse(expanded.value)
-            assertEquals(2, toggles)
-            assertEquals(1, selections)
-            scenario.onActivity { selected.value = false }
-            settle()
-            click("All Mailboxes")
-            assertFalse(expanded.value)
-            assertEquals(2, toggles)
-            assertEquals(2, selections)
-            assertTrue(selected.value)
-            screenshot("drawer-header-independent-actions")
-            scenario.onActivity { expandable.value = false }
-            settle()
-            click("All Mailboxes")
-            assertEquals(3, selections)
-            assertEquals(2, toggles)
-            assertFalse(nodes().any { it.contentDescription?.toString() == "Show all mailboxes" })
+            for (style in UiStyle.entries) for (mode in listOf(ThemeMode.LIGHT, ThemeMode.DARK)) {
+                scenario.onActivity { settings.value = AppSettings(uiStyle = style, themeMode = mode) }
+                assertTrue(device.wait(Until.hasObject(By.text("All Mailboxes")), 5000))
+                settle()
+                val pageBounds = device.findObject(By.text("Settings stay in place")).visibleBounds
+                val before = selections
+                repeat(2) {
+                    click("All Mailboxes")
+                    assertTrue(device.wait(Until.hasObject(By.text("All Mail")), 5000))
+                    assertEquals("Opening the selector must not switch accounts", before, selections)
+                    screenshot("account-picker-${style.name}-${mode.name}")
+                    click("Close")
+                    assertTrue(device.wait(Until.gone(By.text("All Mail")), 5000))
+                    assertEquals(pageBounds, device.findObject(By.text("Settings stay in place")).visibleBounds)
+                }
+                click("All Mailboxes")
+                assertTrue(device.wait(Until.hasObject(By.text("Mailbox 2")), 5000))
+                click("Mailbox 2")
+                assertTrue(device.wait(Until.gone(By.text("All Mail")), 5000))
+                assertEquals("test-2", selected.value)
+                click("Mailbox 2")
+                assertTrue(device.wait(Until.hasObject(By.text("All Mail")), 5000))
+                click("All Mail")
+                assertTrue(device.wait(Until.gone(By.text("Close")), 5000))
+                assertNull(selected.value)
+                assertEquals(before + 2, selections)
+                assertEquals(pageBounds, device.findObject(By.text("Settings stay in place")).visibleBounds)
+            }
         }
     }
 
@@ -348,6 +357,79 @@ class AvatarAndAiUiTest {
                 click("Close", description = true)
                 assertTrue(device.wait(Until.gone(By.text(message)), 3000))
             }
+        }
+    }
+
+    @Test fun miuixDialogsFinishExitForEveryDismissPathAndKeepReopenedContent() {
+        val target = mutableStateOf<String?>(null)
+        val requestedAt = java.util.concurrent.atomic.AtomicLong(0)
+        val disposedAt = java.util.concurrent.atomic.AtomicLong(0)
+        val requests = java.util.concurrent.atomic.AtomicInteger(0)
+        val disposals = java.util.concurrent.atomic.AtomicInteger(0)
+        val dismiss: () -> Unit = {
+            requestedAt.set(android.os.SystemClock.uptimeMillis())
+            requests.incrementAndGet()
+            target.value = null
+        }
+        launchScenario().use { scenario ->
+            waitForContent(scenario)
+            scenario.onActivity { activity -> activity.setContent {
+                BondMailTheme(AppSettings(uiStyle = UiStyle.MIUIX, themeMode = ThemeMode.DARK)) {
+                    JsonStringsProvider("en") {
+                        Box(Modifier.fillMaxSize())
+                        com.bond.mail.ui.theme.BondDialogHost(target.value) { payload ->
+                            DisposableEffect(Unit) {
+                                onDispose {
+                                    disposedAt.set(android.os.SystemClock.uptimeMillis())
+                                    disposals.incrementAndGet()
+                                }
+                            }
+                            com.bond.mail.ui.theme.BondAlertDialog(
+                                onDismissRequest = dismiss,
+                                title = { androidx.compose.material3.Text("Animation check") },
+                                text = { androidx.compose.material3.Text(payload) },
+                                confirmButton = {
+                                    com.bond.mail.ui.theme.BondTextAction(text = "Cancel check", onClick = dismiss)
+                                },
+                            )
+                        }
+                    }
+                }
+            } }
+            for (path in listOf("cancel", "scrim", "back")) {
+                stage("dismiss-$path")
+                requestedAt.set(0); disposedAt.set(0)
+                scenario.onActivity { target.value = "Retained $path payload" }
+                assertTrue(device.wait(Until.hasObject(By.text("Animation check")), 5000))
+                settle()
+                val before = requests.get()
+                when (path) {
+                    "cancel" -> click("Cancel check")
+                    "scrim" -> device.executeShellCommand("input tap ${device.displayWidth / 2} 180")
+                    else -> device.executeShellCommand("input keyevent 4")
+                }
+                assertTrue(device.wait(Until.gone(By.text("Animation check")), 5000))
+                settle()
+                assertEquals("Exactly one dismissal for $path", before + 1, requests.get())
+                val elapsed = disposedAt.get() - requestedAt.get()
+                assertTrue("$path removed content before exit animation: ${elapsed}ms", elapsed >= 50)
+                assertTrue("$path left a retained window: ${elapsed}ms", elapsed < 3000)
+                stage("dismiss-$path-${elapsed}ms")
+            }
+            scenario.onActivity { target.value = "Original payload" }
+            assertTrue(device.wait(Until.hasObject(By.text("Original payload")), 5000))
+            settle()
+            val beforeReopen = disposals.get()
+            scenario.onActivity {
+                dismiss()
+                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ target.value = "Reopened payload" }, 40)
+            }
+            assertTrue(device.wait(Until.hasObject(By.text("Reopened payload")), 5000))
+            settle()
+            assertEquals("Interrupted exit disposed reopened dialog", beforeReopen, disposals.get())
+            assertTrue(device.hasObject(By.text("Reopened payload")))
+            click("Cancel check")
+            assertTrue(device.wait(Until.gone(By.text("Animation check")), 5000))
         }
     }
 
