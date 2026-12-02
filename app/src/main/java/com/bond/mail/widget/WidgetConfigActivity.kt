@@ -1,5 +1,6 @@
 package com.bond.mail.widget
 
+import com.bond.mail.ui.theme.BondPageScaffold
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
@@ -146,8 +147,7 @@ private fun WidgetSettingsScreen(
             saving = false
         }
     }
-    Scaffold(
-        containerColor = MaterialTheme.bondSurfaces.page,
+    BondPageScaffold(
         topBar = { BondTopAppBar(title = tr("widget_settings"), navigationIcon = {
             BondIconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("back")) }
         }) },
@@ -165,7 +165,10 @@ private fun WidgetSettingsScreen(
             }
         },
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(
+            top = padding.calculateTopPadding(),
+            bottom = maxOf(padding.calculateBottomPadding(), WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
+        ).padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             val existing = WidgetUpdates.ids(context).toList()
             if (allowWidgetSelection && existing.isNotEmpty()) WidgetSection {

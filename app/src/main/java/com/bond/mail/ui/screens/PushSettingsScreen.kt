@@ -1,5 +1,6 @@
 package com.bond.mail.ui.screens
 
+import com.bond.mail.ui.theme.BondPageScaffold
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -64,11 +65,7 @@ fun PushSettingsScreen(
     }
     var domainInvalid by remember { mutableStateOf(false) }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.bondSurfaces.page),
-    ) {
+    BondPageScaffold(topBar = {
         BondTopAppBar(
             title = tr("push_settings_title"),
             navigationIcon = {
@@ -80,13 +77,13 @@ fun PushSettingsScreen(
             }
             },
         )
-
+    }) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 start = 16.dp,
                 end = 16.dp,
-                top = 8.dp,
+                top = padding.calculateTopPadding() + 8.dp,
                 bottom = 24.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
             ),
             verticalArrangement = Arrangement.spacedBy(16.dp),

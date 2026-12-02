@@ -115,16 +115,26 @@ internal fun ReplySkillsScreen(onChanged: () -> Unit = {}, onDismiss: () -> Unit
     }
     // Let the page container receive predictive progress when leaving the skills list.
     BackHandler(enabled = editing) { back() }
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.bondSurfaces.page) {
-        Column(Modifier.fillMaxSize().imePadding()) {
+    BondPageScaffold(modifier = Modifier.imePadding(), topBar = {
             BondTopAppBar(title = tr(if (editing) "ai_edit_profile" else "ai_skills_title"), navigationIcon = {
                 BondIconButton(onClick = { back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("back")) }
             }, actions = {
                 if (!editing) BondIconButton(enabled = !busy && !loadFailed && skills.items.size < 20,
                     onClick = { importing = true; error = null }) { Icon(Icons.Default.Add, tr("ai_skill_import")) }
             })
+        }, bottomBar = {
+            if (editing) Button(modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp),
+                enabled = name.isNotBlank() && content.isNotBlank() && content.length <= REPLY_SKILL_LIMIT,
+                onClick = {
+                    try {
+                        val item = ReplySkill(editingId ?: UUID.randomUUID().toString(), name.trim(), parseReplySkill(content.toByteArray(Charsets.UTF_8)))
+                        save(ReplySkills(skills.items.filterNot { it.id == item.id } + item, item.id))
+                        if (error == null) editing = false
+                    } catch (e: AiFailure) { error = e.reason }
+                }) { Text(tr("ai_skill_save_use")) }
+        }) { padding ->
             key(editing, editingId) {
-                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).then(if (editing) Modifier else Modifier.navigationBarsPadding()).padding(horizontal = 16.dp),
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).then(if (editing) Modifier else Modifier.navigationBarsPadding()).padding(horizontal = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (editing) {
                         Text(tr("ai_skill_preview_note"), style = MaterialTheme.typography.bodyMedium,
@@ -192,16 +202,7 @@ internal fun ReplySkillsScreen(onChanged: () -> Unit = {}, onDismiss: () -> Unit
                     Spacer(Modifier.height(16.dp))
                 }
             }
-            if (editing) Button(modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp),
-                enabled = name.isNotBlank() && content.isNotBlank() && content.length <= REPLY_SKILL_LIMIT,
-                onClick = {
-                    try {
-                        val item = ReplySkill(editingId ?: UUID.randomUUID().toString(), name.trim(), parseReplySkill(content.toByteArray(Charsets.UTF_8)))
-                        save(ReplySkills(skills.items.filterNot { it.id == item.id } + item, item.id))
-                        if (error == null) editing = false
-                    } catch (e: AiFailure) { error = e.reason }
-                }) { Text(tr("ai_skill_save_use")) }
-        }
+
     }
     if (importing) AlertDialog(onDismissRequest = { if (!busy) importing = false },
         title = { Text(tr("ai_skill_import")) }, text = {

@@ -1,5 +1,6 @@
 package com.bond.mail.ui.screens
 
+import com.bond.mail.ui.theme.BondPageScaffold
 import android.content.Intent
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -521,18 +522,13 @@ private fun AboutPage(
     listState: LazyListState = rememberLazyListState(),
     content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit,
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.bondSurfaces.page),
-    ) {
-        PageTopBar(title, onBack)
+    BondPageScaffold(topBar = { PageTopBar(title, onBack) }) { padding ->
         LazyColumn(
             state = listState,
             contentPadding = PaddingValues(
                 start = 16.dp,
                 end = 16.dp,
-                top = 8.dp,
+                top = padding.calculateTopPadding() + 8.dp,
                 bottom = 24.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
             ),
             verticalArrangement = Arrangement.spacedBy(16.dp),

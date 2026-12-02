@@ -87,6 +87,21 @@ class SecondaryChromeTest {
                     assertTrue("$uiStyle/$titleKey list must draw behind the gesture bar",
                         bounds(By.scrollable(true)).bottom >= device.displayHeight - 2)
                     device.takeScreenshot(File(context.getExternalFilesDir(null), "followup-about-$uiStyle-$index.png"))
+                    if (index == 0 || index == 5) {
+                        val titleSelector = By.text(strings.text(titleKey))
+                        device.swipe(device.displayWidth / 2, device.displayHeight * 3 / 4,
+                            device.displayWidth / 2, device.displayHeight / 3, 70)
+                        device.waitForIdle()
+                        android.os.SystemClock.sleep(350)
+                        assertTrue("$uiStyle/$titleKey title should hide while reading",
+                            device.awaitChromeVisibility(strings.text(titleKey), false))
+                        device.swipe(device.displayWidth / 2, device.displayHeight / 3,
+                            device.displayWidth / 2, device.displayHeight * 3 / 4, 70)
+                        device.waitForIdle()
+                        android.os.SystemClock.sleep(350)
+                        assertTrue("$uiStyle/$titleKey title should return on reverse scroll",
+                            device.awaitChromeVisibility(strings.text(titleKey), true))
+                    }
                 }
             }
         }

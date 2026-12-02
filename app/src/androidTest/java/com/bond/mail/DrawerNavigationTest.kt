@@ -5,6 +5,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.Until
 import androidx.test.uiautomator.UiDevice
 import com.bond.mail.data.model.visibleEmail
@@ -61,8 +62,20 @@ class DrawerNavigationTest {
             assertTrue("$key header should hide after scrolling", device.findObjects(By.text(strings.text(key)))
                 .none { it.visibleBounds.top < device.displayHeight / 4 && it.visibleBounds.height() > 0 })
         }
+        fun clickDescription(description: String) {
+            val deadline = android.os.SystemClock.uptimeMillis() + 7000
+            while (android.os.SystemClock.uptimeMillis() < deadline) {
+                try {
+                    device.findObject(By.desc(description))?.let { it.click(); return }
+                } catch (_: StaleObjectException) {
+                    // Theme/press animations may replace a node between lookup and click.
+                }
+                android.os.SystemClock.sleep(100)
+            }
+            error("No stable control: $description")
+        }
         fun expandAccounts() {
-            checkNotNull(device.wait(Until.findObject(By.desc(strings.text("expand_accounts"))), 7000)).click()
+            clickDescription(strings.text("expand_accounts"))
             settle()
         }
         fun swipeUp() { device.swipe(device.displayWidth / 2, device.displayHeight * 3 / 4,
@@ -95,6 +108,13 @@ class DrawerNavigationTest {
                     assertEquals(top, headerTop("settings"))
                     assertTrue(device.wait(Until.hasObject(By.desc(strings.text("expand_accounts"))), 7000))
                     screenshot("settings-$style")
+                    if (style == UiStyle.LIQUID_GLASS) {
+                        val lineHeight = device.findObject(By.text(strings.text("language"))).visibleBounds.height()
+                        device.findObjects(By.text(strings.text("follow_system"))).forEach { value ->
+                            assertTrue("Short dropdown values must stay on one line",
+                                value.visibleBounds.height() <= lineHeight * 1.25f)
+                        }
+                    }
                     repeat(3) { swipeUp() }
                     assertHeaderHidden("settings")
                     screenshot("settings-scrolled-$style")
@@ -115,7 +135,7 @@ class DrawerNavigationTest {
                     assertEquals(top, headerTop("mail"))
                     tab("settings")
                     assertFalse(device.hasObject(By.text(strings.text("add_mailbox"))))
-                    checkNotNull(device.wait(Until.findObject(By.desc(strings.text("add_mailbox"))), 7000)).click()
+                    clickDescription(strings.text("add_mailbox"))
                     settle()
                     assertTrue(device.wait(Until.hasObject(By.text(strings.text("select_provider_title"))), 7000))
                     scenario.onActivity {

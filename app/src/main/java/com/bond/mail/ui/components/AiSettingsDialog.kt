@@ -139,40 +139,59 @@ private fun AiActionLabel(label: String) {
 @Composable
 private fun AiSettingsPage(title: String, onDismiss: () -> Unit, dialog: Boolean = true,
     footer: @Composable RowScope.() -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    val page: @Composable () -> Unit = {
-        Surface(
-            modifier = if (dialog) Modifier.widthIn(max = 560.dp).fillMaxWidth().fillMaxHeight(0.92f)
-                .glassSurface(LocalGlassWindowBackdrop.current, MaterialTheme.shapes.extraLarge, prominent = true)
-                else Modifier.fillMaxSize(),
-            shape = if (dialog) MaterialTheme.shapes.extraLarge else androidx.compose.ui.graphics.RectangleShape,
-            color = if (dialog && LocalUiStyle.current == UiStyle.LIQUID_GLASS) androidx.compose.ui.graphics.Color.Transparent
-                else if (dialog) MaterialTheme.bondSurfaces.popup else MaterialTheme.bondSurfaces.page,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-        ) {
-            Column(if (dialog) Modifier else Modifier.statusBarsPadding()) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    if (!dialog) IconButton(onClick = onDismiss) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("back"))
+    if (!dialog) {
+        BondPageScaffold(
+            modifier = Modifier.imePadding(),
+            topBar = {
+                BondTopAppBar(title, navigationIcon = {
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("back"))
                     }
-                    Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f)
-                        .padding(
-                            start = if (LocalUiStyle.current == UiStyle.LIQUID_GLASS) GlassTopBarDefaults.TitleSpacing else if (dialog) 8.dp else 0.dp,
-                            end = if (LocalUiStyle.current == UiStyle.LIQUID_GLASS) GlassTopBarDefaults.TitleSpacing else 8.dp,
-                            top = 8.dp, bottom = 8.dp))
-                    if (dialog) TextButton(onClick = onDismiss) { Text(tr("close")) }
+                })
+            },
+            bottomBar = {
+                Surface(color = MaterialTheme.bondSurfaces.page) {
+                    Row(Modifier.fillMaxWidth().navigationBarsPadding()
+                        .padding(horizontal = 16.dp, vertical = 12.dp).height(IntrinsicSize.Min),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.End, content = footer)
                 }
-                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)) { content(); Spacer(Modifier.height(12.dp)) }
-                Row(Modifier.fillMaxWidth().then(if (dialog) Modifier else Modifier.navigationBarsPadding()).padding(horizontal = 16.dp, vertical = 12.dp).height(IntrinsicSize.Min),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End, content = footer)
+            },
+        ) { padding ->
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding)
+                .padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                content()
+                Spacer(Modifier.height(12.dp))
+            }
+        }
+        return
+    }
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Box(Modifier.fillMaxSize().systemBarsPadding().imePadding().padding(horizontal = 16.dp),
+            contentAlignment = Alignment.Center) {
+            Surface(
+                modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth().fillMaxHeight(0.92f)
+                    .glassSurface(LocalGlassWindowBackdrop.current, MaterialTheme.shapes.extraLarge, prominent = true),
+                shape = MaterialTheme.shapes.extraLarge,
+                color = if (LocalUiStyle.current == UiStyle.LIQUID_GLASS) androidx.compose.ui.graphics.Color.Transparent
+                    else MaterialTheme.bondSurfaces.popup,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+            ) {
+                Column {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f)
+                            .padding(horizontal = 8.dp, vertical = 8.dp))
+                        TextButton(onClick = onDismiss) { Text(tr("close")) }
+                    }
+                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)) { content(); Spacer(Modifier.height(12.dp)) }
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).height(IntrinsicSize.Min),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End, content = footer)
+                }
             }
         }
     }
-    if (dialog) Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Box(Modifier.fillMaxSize().systemBarsPadding().imePadding().padding(horizontal = 16.dp),
-            contentAlignment = Alignment.Center) { page() }
-    } else page()
 }
 
 @Composable

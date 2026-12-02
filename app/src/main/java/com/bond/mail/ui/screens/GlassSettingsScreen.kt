@@ -35,11 +35,12 @@ internal fun GlassSettingsScreen(settings: GlassSettings, onChange: (GlassSettin
     // Also persist when back is pressed while a slider still has focus.
     DisposableEffect(Unit) { onDispose { latestSave(latestDraft) } }
         CompositionLocalProvider(LocalGlassSettings provides draft) {
-            Column(Modifier.fillMaxSize().background(MaterialTheme.bondSurfaces.page)) {
+            BondPageScaffold(topBar = {
                 BondTopAppBar(tr("glass_adjustments"), navigationIcon = {
                     BondIconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("back")) }
                 })
-                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(20.dp),
+            }) { padding ->
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).navigationBarsPadding().padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(18.dp)) {
                     GlassOpticsPreview()
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))

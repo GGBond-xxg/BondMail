@@ -6,6 +6,11 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
@@ -13,6 +18,31 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.distinctUntilChanged
+
+private val ChromeScrollThreshold = 52.dp
+
+/** Observe consumed vertical movement without stealing scroll or fling from the content. */
+@Composable
+fun rememberChromeScrollConnection(visible: Boolean, onVisibilityChanged: (Boolean) -> Unit): NestedScrollConnection {
+    val threshold = with(LocalDensity.current) { ChromeScrollThreshold.toPx() }
+    val latestVisible by rememberUpdatedState(visible)
+    val latestOnChange by rememberUpdatedState(onVisibilityChanged)
+    return remember(threshold) {
+        val policy = ChromeScrollPolicy(threshold, threshold)
+        object : NestedScrollConnection {
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                val next = policy.scroll(-consumed.y, latestVisible, atStart = source == NestedScrollSource.UserInput && consumed.y >= 0f && available.y > 0.5f)
+                if (next != latestVisible) latestOnChange(next)
+                return Offset.Zero
+            }
+
+            override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
+                policy.reset()
+                return Velocity.Zero
+            }
+        }
+    }
+}
 
 /**
  * Shared scroll-to-hide behaviour for every main tab.
@@ -27,8 +57,8 @@ fun ObserveLazyListChromeVisibility(
     visible: Boolean,
     onVisibilityChanged: (Boolean) -> Unit,
     enabled: Boolean = true,
-    hideThreshold: Dp = 52.dp,
-    revealThreshold: Dp = 52.dp,
+    hideThreshold: Dp = ChromeScrollThreshold,
+    revealThreshold: Dp = ChromeScrollThreshold,
     topResetOffsetPx: Int = 8,
     onScrollInProgressChanged: (Boolean) -> Unit = {},
 ) {
@@ -49,8 +79,7 @@ fun ObserveLazyListChromeVisibility(
         var userHasScrolled = false
         var previousIndex = listState.firstVisibleItemIndex
         var previousOffset = listState.firstVisibleItemScrollOffset
-        var accumulatedDelta = 0
-        var lastDirection = 0
+        val policy = ChromeScrollPolicy(hideThresholdPx.toFloat(), revealThresholdPx.toFloat())
         var requestedVisible = visible
 
         if (!enabled) return@LaunchedEffect
@@ -69,8 +98,7 @@ fun ObserveLazyListChromeVisibility(
 
                 when {
                     index == 0 && offset <= topResetOffsetPx -> {
-                        accumulatedDelta = 0
-                        lastDirection = 0
+                        policy.reset()
                         if (!requestedVisible) {
                             requestedVisible = true
                             latestOnVisibilityChanged(true)
@@ -78,8 +106,7 @@ fun ObserveLazyListChromeVisibility(
                     }
 
                     !scrolling -> {
-                        accumulatedDelta = 0
-                        lastDirection = 0
+                        policy.reset()
                     }
 
                     else -> {
@@ -88,27 +115,10 @@ fun ObserveLazyListChromeVisibility(
                             index < previousIndex -> -revealThresholdPx
                             else -> offset - previousOffset
                         }
-                        val direction = delta.compareTo(0)
-                        if (direction != 0) {
-                            if (lastDirection != 0 && direction != lastDirection) {
-                                accumulatedDelta = 0
-                            }
-                            accumulatedDelta += delta
-                            lastDirection = direction
-                        }
-
-                        when {
-                            accumulatedDelta >= hideThresholdPx && requestedVisible -> {
-                                requestedVisible = false
-                                accumulatedDelta = 0
-                                latestOnVisibilityChanged(false)
-                            }
-
-                            accumulatedDelta <= -revealThresholdPx && !requestedVisible -> {
-                                requestedVisible = true
-                                accumulatedDelta = 0
-                                latestOnVisibilityChanged(true)
-                            }
+                        val next = policy.scroll(delta.toFloat(), requestedVisible)
+                        if (next != requestedVisible) {
+                            requestedVisible = next
+                            latestOnVisibilityChanged(next)
                         }
                     }
                 }

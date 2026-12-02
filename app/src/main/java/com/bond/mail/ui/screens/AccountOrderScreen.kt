@@ -1,5 +1,6 @@
 package com.bond.mail.ui.screens
 
+import com.bond.mail.ui.theme.BondPageScaffold
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.navigationBars
@@ -25,7 +26,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import com.bond.mail.ui.theme.BondIcon as Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -68,8 +68,7 @@ fun AccountOrderScreen(
         persist()
     }
 
-    Scaffold(
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+    BondPageScaffold(
         topBar = {
             BondTopAppBar(
                 title = tr("mailbox_order_title"),
@@ -82,8 +81,8 @@ fun AccountOrderScreen(
         },
     ) { padding ->
         LazyColumn(
-            contentPadding = PaddingValues(bottom = 24.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
-            modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 14.dp),
+            contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = 24.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
+            modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item {

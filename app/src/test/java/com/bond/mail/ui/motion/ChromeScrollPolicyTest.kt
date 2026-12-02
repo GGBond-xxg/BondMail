@@ -1,0 +1,33 @@
+package com.bond.mail.ui.motion
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class ChromeScrollPolicyTest {
+    @Test fun readingHidesChromeAndReturningRevealsIt() {
+        val policy = ChromeScrollPolicy(52f, 52f)
+        assertTrue(policy.scroll(30f, true))
+        assertTrue(policy.scroll(-0f, true)) // A horizontal-only event must not reset direction.
+        assertFalse(policy.scroll(30f, true))
+        assertFalse(policy.scroll(-20f, false))
+        assertTrue(policy.scroll(-40f, false))
+    }
+
+    @Test fun directionChangesDoNotAccumulateFingerJitter() {
+        val policy = ChromeScrollPolicy(52f, 52f)
+        repeat(10) {
+            assertTrue(policy.scroll(30f, true))
+            assertTrue(policy.scroll(-10f, true))
+        }
+        assertFalse(policy.scroll(60f, true))
+    }
+
+    @Test fun idleAndTopBoundaryResetPendingMovement() {
+        val policy = ChromeScrollPolicy(52f, 52f)
+        assertTrue(policy.scroll(40f, true))
+        policy.reset()
+        assertTrue(policy.scroll(20f, true))
+        assertTrue(policy.scroll(0f, false, atStart = true))
+        assertTrue(policy.scroll(0f, true))
+    }
+}

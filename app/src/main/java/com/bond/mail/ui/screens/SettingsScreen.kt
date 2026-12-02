@@ -1,5 +1,13 @@
 package com.bond.mail.ui.screens
 
+import com.bond.mail.ui.theme.BondTopChrome
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.graphics.Color
+import com.bond.mail.ui.theme.LocalGlassBackdrop
+import com.bond.mail.ui.theme.LocalGlassEffects
+import com.bond.mail.ui.theme.glassSurface
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import androidx.compose.material.icons.filled.Settings
 
 import androidx.compose.material.icons.outlined.Translate
@@ -24,7 +32,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.material.icons.filled.Add
-import com.bond.mail.ui.motion.animateChromeOffset
 import com.bond.mail.ui.components.TopActionButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -203,12 +210,14 @@ fun SettingsScreen(
         enabled = chromeControllerEnabled,
     )
 
+    val settingsBackdrop = rememberLayerBackdrop()
+    val glassEnabled = LocalUiStyle.current == UiStyle.LIQUID_GLASS && LocalGlassEffects.current
     val topChromeHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 68.dp
-    val topChromeOffset = animateChromeOffset(chromeVisible, -topChromeHeight, "settings-top-chrome-slide")
+
     Box(Modifier.fillMaxSize().background(MaterialTheme.bondSurfaces.page)) {
         LazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().then(if (glassEnabled) Modifier.layerBackdrop(settingsBackdrop) else Modifier),
             contentPadding = PaddingValues(
                 start = 16.dp,
                 end = 16.dp,
@@ -498,15 +507,17 @@ fun SettingsScreen(
                 }
             }
         }
-        Surface(
-            modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth()
-                .graphicsLayer { translationY = topChromeOffset.toPx() },
-            color = MaterialTheme.bondSurfaces.chrome,
-        ) {
-            Box(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp, vertical = 6.dp)) {
-                MainPageTopBar(title = tr("settings")) {
-                    TopActionButton(onClick = onAddAccount) {
-                        Icon(Icons.Default.Add, contentDescription = tr("add_mailbox"))
+        CompositionLocalProvider(LocalGlassBackdrop provides settingsBackdrop.takeIf { glassEnabled }) {
+            BondTopChrome(
+                visible = chromeVisible,
+                backdrop = settingsBackdrop.takeIf { glassEnabled },
+                modifier = Modifier.align(Alignment.TopCenter),
+            ) {
+                Box(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp, vertical = 6.dp)) {
+                    MainPageTopBar(title = tr("settings")) {
+                        TopActionButton(onClick = onAddAccount) {
+                            Icon(Icons.Default.Add, contentDescription = tr("add_mailbox"))
+                        }
                     }
                 }
             }

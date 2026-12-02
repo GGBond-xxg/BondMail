@@ -136,29 +136,50 @@ internal fun <T> GlassSettingDropdown(
             onSelectAt?.invoke(value, origin) ?: onSelect(value)
         }
     }
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val selectorWidth = minOf(180.dp, maxWidth * 0.60f)
-        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.bodyLarge)
+    val selectedLabel = options.firstOrNull { it.first == selected }?.second.orEmpty()
+    val textStyle = MaterialTheme.typography.bodyLarge
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val labelWidth = with(density) { measurer.measure(title, textStyle, softWrap = false).size.width.toDp() }
+    val valueWidth = with(density) { measurer.measure(selectedLabel, textStyle, softWrap = false).size.width.toDp() }
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp)) {
+        // Reserve space for the actual value, instead of always taking 60% of the row.
+        // Large fonts or long translations use a second full-width row without clipping.
+        val selectorWidth = (valueWidth + 80.dp).coerceAtLeast(112.dp)
+        val stacked = labelWidth + 12.dp + selectorWidth > maxWidth
+        val label: @Composable () -> Unit = {
+            Column {
+                Text(title, style = textStyle)
                 subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
+        }
+        val selector: @Composable () -> Unit = {
             BondPopupMenu(expanded, { expanded = false }, options.map { (value, label) ->
                 BondMenuEntry(label, { expanded = false; if (value != selected) pending = value to center }, selected = value == selected)
             }) {
-                GlassButton({ expanded = true }, Modifier.width(selectorWidth).onGloballyPositioned { center = it.boundsInWindow().center }) {
-                    Text(options.firstOrNull { it.first == selected }?.second.orEmpty(),
-                        modifier = Modifier.weight(1f), maxLines = 1,
+                val buttonWidth = if (stacked) Modifier.width(maxWidth)
+                    else Modifier.widthIn(min = 112.dp).width(IntrinsicSize.Max)
+                GlassButton({ expanded = true }, buttonWidth.onGloballyPositioned { center = it.boundsInWindow().center }) {
+                    Text(selectedLabel, modifier = if (stacked) Modifier.weight(1f) else Modifier, style = textStyle,
+                        maxLines = if (stacked) Int.MAX_VALUE else 1,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Start,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         color = MaterialTheme.colorScheme.primary)
-                    Icon(
-                        if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Icon(if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                        contentDescription = null, modifier = Modifier.size(20.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+            }
+        }
+        if (stacked) {
+            Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                label()
+                selector()
+            }
+        } else {
+            Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(Modifier.weight(1f)) { label() }
+                selector()
             }
         }
     }

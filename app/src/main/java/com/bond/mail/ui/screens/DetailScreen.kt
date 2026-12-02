@@ -1,5 +1,6 @@
 package com.bond.mail.ui.screens
 
+import com.bond.mail.ui.theme.BondTopChrome
 import com.bond.mail.data.settings.MailPresentationStore
 import com.bond.mail.data.settings.SenderPresentationRules
 import com.bond.mail.data.settings.MailDisplayMode
@@ -623,11 +624,6 @@ fun DetailScreen(
         }
     }
 
-    val topChromeOffset = animateChromeOffset(
-        visible = chromeVisible,
-        hiddenOffset = -detailTopBarHeight,
-        label = "detail-top-chrome-slide",
-    )
     val bottomChromeOffset = animateChromeOffset(
         visible = chromeVisible,
         hiddenOffset = 124.dp,
@@ -907,16 +903,11 @@ fun DetailScreen(
         androidx.compose.runtime.CompositionLocalProvider(
             LocalGlassBackdrop provides glassBackdrop.takeIf { glassEnabled },
         ) {
-            Surface(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .onSizeChanged { measuredTopBarHeight = it.height }
-                    .graphicsLayer { translationY = topChromeOffset.toPx() }
-                    .glassSurface(glassBackdrop.takeIf { glassEnabled }, RoundedCornerShape(0.dp), chrome = true),
-                color = if (glassEnabled) Color.Transparent else MaterialTheme.bondSurfaces.chrome,
-                tonalElevation = 0.dp,
-                shadowElevation = 0.dp,
+            BondTopChrome(
+                visible = chromeVisible,
+                backdrop = glassBackdrop.takeIf { glassEnabled },
+                modifier = Modifier.align(Alignment.TopCenter)
+                    .onSizeChanged { measuredTopBarHeight = it.height },
             ) {
                 BondTopAppBar(
                     title = owningAccount?.displayName
@@ -2595,7 +2586,6 @@ private fun MessageEntity.hasDisplayBody(): Boolean =
 
 private fun MessageEntity.needsBodyRefresh(): Boolean =
     !bodyLoaded || !hasDisplayBody() || bodyParserVersion < MimeParser.CURRENT_VERSION
-
 
 private fun plainTextHtml(text: String): String =
     "<html><body><pre class=\"bondmail-plain\">${TextUtils.htmlEncode(text)}</pre></body></html>"

@@ -1,5 +1,6 @@
 package com.bond.mail.ui.screens
 
+import com.bond.mail.ui.theme.BondTopChrome
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
@@ -49,7 +50,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.foundation.lazy.LazyListState
-import com.bond.mail.ui.motion.animateChromeOffset
 import com.bond.mail.ui.components.MainPageTopBar
 import com.bond.mail.ui.components.TopActionButton
 import com.bond.mail.ui.components.ExpandingSearchOverlay
@@ -172,7 +172,6 @@ fun ContactsScreen(
     val miuixLayout = LocalUiStyle.current == UiStyle.MIUIX
     val materialLayout = LocalUiStyle.current == UiStyle.MATERIAL3
 
-
     val listState = rememberLazyListState()
     val searchListState = rememberLazyListState()
     val motionEnabled = bondMotionEnabled()
@@ -211,11 +210,6 @@ fun ContactsScreen(
     val contactBackdrop = rememberLayerBackdrop()
     val statusBarInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val topChromeHeight = statusBarInset + 68.dp
-    val topChromeOffset = animateChromeOffset(
-        visible = chromeVisible || searchOverlayActive,
-        hiddenOffset = -topChromeHeight,
-        label = "contacts-top-chrome-slide",
-    )
 
 
     val contactList: @Composable (Modifier, PaddingValues, LazyListState, Boolean) -> Unit = { listModifier, padding, state, searching ->
@@ -354,16 +348,11 @@ fun ContactsScreen(
         )
 
         CompositionLocalProvider(LocalGlassBackdrop provides contactBackdrop.takeIf { glassEnabled }) {
-            Surface(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .bondStaggeredEntrance(entranceState, index = 0, verticalOffset = 8.dp)
-                    .graphicsLayer { translationY = topChromeOffset.toPx() }
-                    .glassSurface(contactBackdrop.takeIf { glassEnabled }, RoundedCornerShape(0.dp), chrome = true),
-                color = if (glassEnabled) Color.Transparent else MaterialTheme.bondSurfaces.chrome,
-                tonalElevation = 0.dp,
-                shadowElevation = 0.dp,
+            BondTopChrome(
+                visible = chromeVisible || searchOverlayActive,
+                backdrop = contactBackdrop.takeIf { glassEnabled },
+                modifier = Modifier.align(Alignment.TopCenter)
+                    .bondStaggeredEntrance(entranceState, index = 0, verticalOffset = 8.dp),
             ) {
                 Box(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp, vertical = 6.dp)) {
                     MainPageTopBar(

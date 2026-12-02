@@ -41,13 +41,13 @@ fun VerificationRulesScreen(onBack: () -> Unit) {
             finally { saving = false }
         }
     }
-    Surface(color = MaterialTheme.bondSurfaces.page) {
-        Column(Modifier.fillMaxSize()) {
+    BondPageScaffold(topBar = {
             BondTopAppBar(tr("verification_rules"), navigationIcon = {
                 BondIconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("back")) }
             })
-            LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(
-                start = 20.dp, end = 20.dp, top = 20.dp,
+    }) { padding ->
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(
+                start = 20.dp, end = 20.dp, top = padding.calculateTopPadding() + 20.dp,
                 bottom = 20.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
                 verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 item {
@@ -85,7 +85,6 @@ fun VerificationRulesScreen(onBack: () -> Unit) {
                     }
                 }
             }
-        }
     }
     editing?.let { rule ->
         VerificationRuleEditor(rule, saving, failed, onDismiss = { if (!saving) { editing = null; failed = false } },

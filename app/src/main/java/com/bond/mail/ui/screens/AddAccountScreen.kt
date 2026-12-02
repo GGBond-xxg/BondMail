@@ -1,5 +1,6 @@
 package com.bond.mail.ui.screens
 
+import com.bond.mail.ui.theme.BondPageScaffold
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -50,7 +51,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import com.bond.mail.ui.theme.BondIcon as Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -110,9 +110,7 @@ fun ProviderPickerScreen(
     val miuixLayout = LocalUiStyle.current == UiStyle.MIUIX
     val horizontalInset = if (miuixLayout) 12.dp else 16.dp
     val providers = remember { ProviderRegistry.providers.filter { it.visibleInPicker } }
-    Scaffold(
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        containerColor = MaterialTheme.bondSurfaces.page,
+    BondPageScaffold(
         topBar = {
             BondTopAppBar(
                 title = tr("select_provider_title"),
@@ -127,9 +125,8 @@ fun ProviderPickerScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
                 .padding(horizontal = horizontalInset),
-            contentPadding = PaddingValues(top = 16.dp,
+            contentPadding = PaddingValues(top = padding.calculateTopPadding() + 16.dp,
                 bottom = 24.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
         ) {
             itemsIndexed(providers, key = { _, provider -> provider.id }) { index, provider ->
@@ -245,9 +242,7 @@ fun AccountCredentialsScreen(
     val itemSpacing = if (miuixLayout) 12.dp else 13.dp
     val itemShape = if (miuixLayout) MaterialTheme.shapes.medium else MaterialTheme.shapes.large
 
-    Scaffold(
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        containerColor = MaterialTheme.bondSurfaces.page,
+    BondPageScaffold(
         topBar = {
             BondTopAppBar(
                 title = providerLabel,
@@ -262,10 +257,9 @@ fun AccountCredentialsScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
                 .padding(horizontal = horizontalInset),
             verticalArrangement = Arrangement.spacedBy(itemSpacing),
-            contentPadding = PaddingValues(top = 16.dp,
+            contentPadding = PaddingValues(top = padding.calculateTopPadding() + 16.dp,
                 bottom = 24.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
         ) {
             item {

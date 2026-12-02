@@ -1,5 +1,6 @@
 package com.bond.mail.ui.screens
 
+import com.bond.mail.ui.theme.BondTopChrome
 import androidx.activity.compose.BackHandler
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import androidx.compose.animation.AnimatedContent
@@ -696,18 +697,11 @@ fun HomeScreen(
         androidx.compose.runtime.CompositionLocalProvider(
             com.bond.mail.ui.theme.LocalGlassBackdrop provides glassBackdrop.takeIf { glassEnabled },
         ) {
-            Surface(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .bondStaggeredEntrance(entranceState, index = 0, verticalOffset = 8.dp)
-                    .graphicsLayer { translationY = topChromeOffset.toPx() }
-                    .glassSurface(glassBackdrop.takeIf { glassEnabled }, RoundedCornerShape(0.dp), chrome = true),
-                color = if (glassEnabled) Color.Transparent else MaterialTheme.bondSurfaces.chrome,
-                tonalElevation = 0.dp,
-                // A full-width physical shadow is copied into the frozen reader backdrop as a dark
-                // rectangular strip in light mode. The chrome/page color boundary is sufficient.
-                shadowElevation = 0.dp,
+            BondTopChrome(
+                visible = chromeVisible || inSelectionMode || searchOverlayActive,
+                backdrop = glassBackdrop.takeIf { glassEnabled },
+                modifier = Modifier.align(Alignment.TopCenter)
+                    .bondStaggeredEntrance(entranceState, index = 0, verticalOffset = 8.dp),
             ) {
                 Box(modifier = Modifier.fillMaxWidth()) {
                     Column(
