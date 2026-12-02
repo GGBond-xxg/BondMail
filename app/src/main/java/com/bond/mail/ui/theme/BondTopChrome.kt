@@ -49,12 +49,17 @@ fun BondTopChrome(
                 .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                 .drawWithContent {
                     drawContent()
-                    drawRect(Brush.verticalGradient(0f to Color.Black, .65f to Color.Black,
+                    // Keep status/title areas solid; soften only the final 12 dp.
+                    val fadeStart = (1f - 12.dp.toPx() / size.height.coerceAtLeast(1f)).coerceIn(0f, 1f)
+                    drawRect(Brush.verticalGradient(0f to Color.Black, fadeStart to Color.Black,
                         1f to Color.Transparent), blendMode = BlendMode.DstIn)
                 }
                 .drawBackdrop(backdrop!!, shape = { RectangleShape }, effects = { blur(20.dp.toPx()) },
                     highlight = null, shadow = null,
-                    onDrawSurface = { drawRect(surface.copy(alpha = .82f)) })
+                    onDrawSurface = {
+                        drawRect(Brush.verticalGradient(0f to surface.copy(alpha = .995f),
+                            .5f to surface.copy(alpha = .985f), 1f to surface.copy(alpha = .96f)))
+                    })
                 else Modifier.glassSurface(backdrop.takeIf { glass }, RectangleShape, chrome = true)))
             Surface(color = if (glass || miuix) Color.Transparent else surface, content = content)
         }

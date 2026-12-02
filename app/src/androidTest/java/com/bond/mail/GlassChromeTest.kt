@@ -122,6 +122,10 @@ class GlassChromeTest {
                 device.awaitChromeVisibility(fixtureTitle, true))
             val screenshot = instrumentation.uiAutomation.takeScreenshot()!!
             val after = screenshot.getPixel(x, y)
+            if (style == UiStyle.MIUIX && fixture != 8) {
+                assertTrue("MIUIX title must suppress strong background colors",
+                    android.graphics.Color.green(after) - android.graphics.Color.green(before) < 25)
+            }
             if (fixture == 8) {
                 // Transparent text in the recorded content must not leak its original sharp
                 // glyph through the blurred image. The page color must be part of the source.
@@ -139,7 +143,7 @@ class GlassChromeTest {
                 continue
             }
             screenshot.recycle()
-            val minimumTint = if (style == UiStyle.MIUIX) 8 else 40
+            val minimumTint = if (style == UiStyle.MIUIX) 2 else 40
             assertTrue("Fixture $fixture must tint the header: before=$before, after=$after",
                 android.graphics.Color.green(after) > android.graphics.Color.green(before) + minimumTint)
             assertTrue("The header must sample the green body",
