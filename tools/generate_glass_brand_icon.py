@@ -53,18 +53,12 @@ def make_vector():
                 attr = ET.SubElement(path, AAPT + "attr", {"name": "android:strokeColor"})
                 attr.append(deepcopy(brush))
 
-    # The translucent lower rim provides depth without an opaque badge behind @.
-    layer(6.5, "#24475678", dy=.65)
-    layer(6.2, gradient("sweep", ("#E6C272", "#73BDA5", "#70BCA6", "#719EE0",
-                                "#7C9FDF", "#D28D9B", "#E49C95", "#E8C77D", "#E6C272")))
-    layer(5.15, gradient("sweep", ("#F4D994", "#A2DDC6", "#9AD9C6", "#9BBAF2",
-                                 "#ABC3F3", "#EBB6C5", "#F5BCB5", "#F5DFA3", "#F4D994")),
-          dx=-.18, dy=-.35)
-    # Off-centre reflection leaves the saturated rim visible at the lower edge.
-    layer(3.05, gradient("linear", ("#D9FFFFFF", "#77FFFFFF", "#12FFFFFF",
-                                  "#4AFFFFFF", "#18FFFFFF")), dx=-.45, dy=-.9)
-    layer(.65, gradient("linear", ("#F2FFFFFF", "#A6FFFFFF", "#00FFFFFF",
-                                  "#15FFFFFF", "#00FFFFFF")), dx=-.6, dy=-2.15)
+    # Selected variant C: saturated colors with one restrained glass reflection.
+    # Avoid the pale inner rim and heavy bevel that washed out toolbar-size icons.
+    layer(6.2, gradient("sweep", ("#F4B400", "#30A768", "#30A768", "#4285F4",
+                                "#4285F4", "#EA5149", "#EA5149", "#F4B400", "#F4B400")))
+    layer(4.5, gradient("linear", ("#66FFFFFF", "#32FFFFFF", "#05FFFFFF",
+                                  "#24FFFFFF", "#06FFFFFF")), dx=-.15, dy=-.55)
     return vector
 
 
@@ -137,7 +131,7 @@ def main():
     font = ImageFont.truetype("C:/Windows/Fonts/segoeui.ttf", 19)
     small = ImageFont.truetype("C:/Windows/Fonts/segoeui.ttf", 16)
     for left, ink in ((0, "#536078"), (480, "#BDC7DA")):
-        draw.text((left+38, 26), "GLASS  /  SOFT FOUR COLORS", fill=ink, font=font)
+        draw.text((left+38, 26), "GLASS  /  VIBRANT COLOR - C", fill=ink, font=font)
         tile = art.resize((270, 270), Image.Resampling.LANCZOS)
         preview.paste(tile, (left+105, 90), tile)
         for x, size in ((100, 56), (215, 40), (320, 28)):
