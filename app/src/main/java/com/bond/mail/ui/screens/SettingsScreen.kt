@@ -212,12 +212,13 @@ fun SettingsScreen(
 
     val settingsBackdrop = rememberLayerBackdrop()
     val glassEnabled = LocalUiStyle.current == UiStyle.LIQUID_GLASS && LocalGlassEffects.current
+    val chromeBackdropEnabled = com.bond.mail.ui.theme.LocalTopChromeEffects.current
     val topChromeHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 68.dp
 
     Box(Modifier.fillMaxSize().background(MaterialTheme.bondSurfaces.page)) {
         LazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxSize().then(if (glassEnabled) Modifier.layerBackdrop(settingsBackdrop) else Modifier),
+            modifier = Modifier.fillMaxSize().then(if (chromeBackdropEnabled) Modifier.layerBackdrop(settingsBackdrop).background(MaterialTheme.bondSurfaces.page) else Modifier),
             contentPadding = PaddingValues(
                 start = 16.dp,
                 end = 16.dp,
@@ -510,7 +511,7 @@ fun SettingsScreen(
         CompositionLocalProvider(LocalGlassBackdrop provides settingsBackdrop.takeIf { glassEnabled }) {
             BondTopChrome(
                 visible = chromeVisible,
-                backdrop = settingsBackdrop.takeIf { glassEnabled },
+                backdrop = settingsBackdrop.takeIf { chromeBackdropEnabled },
                 modifier = Modifier.align(Alignment.TopCenter),
             ) {
                 Box(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp, vertical = 6.dp)) {

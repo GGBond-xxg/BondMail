@@ -7,8 +7,14 @@ internal class ChromeScrollPolicy(private val hideThreshold: Float, private val 
 
     fun reset() { accumulated = 0f; direction = 0 }
 
-    fun scroll(delta: Float, visible: Boolean, atStart: Boolean = false): Boolean {
-        if (atStart) { reset(); return true }
+    fun scroll(
+        delta: Float,
+        visible: Boolean,
+        atStart: Boolean = false,
+        scrollRange: Float = Float.POSITIVE_INFINITY,
+    ): Boolean {
+        // A short page must keep its controls, including when content shrinks after loading.
+        if (scrollRange < hideThreshold || atStart) { reset(); return true }
         if (delta == 0f) return visible
         val nextDirection = delta.compareTo(0f)
         if (direction != nextDirection) accumulated = 0f

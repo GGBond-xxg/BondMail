@@ -21,6 +21,14 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 
 private val ChromeScrollThreshold = 52.dp
 
+private data class ChromeListSnapshot(
+    val index: Int,
+    val offset: Int,
+    val scrolling: Boolean,
+    val canScroll: Boolean,
+    val itemOffsets: Map<Any, Int>,
+)
+
 /** Observe consumed vertical movement without stealing scroll or fling from the content. */
 @Composable
 fun rememberChromeScrollConnection(visible: Boolean, onVisibilityChanged: (Boolean) -> Unit): NestedScrollConnection {
@@ -79,25 +87,28 @@ fun ObserveLazyListChromeVisibility(
         var userHasScrolled = false
         var previousIndex = listState.firstVisibleItemIndex
         var previousOffset = listState.firstVisibleItemScrollOffset
+        var previousItems = listState.layoutInfo.visibleItemsInfo.associate { it.key to it.offset }
         val policy = ChromeScrollPolicy(hideThresholdPx.toFloat(), revealThresholdPx.toFloat())
         var requestedVisible = visible
 
         if (!enabled) return@LaunchedEffect
 
         snapshotFlow {
-            Triple(
+            ChromeListSnapshot(
                 listState.firstVisibleItemIndex,
                 listState.firstVisibleItemScrollOffset,
                 listState.isScrollInProgress,
+                listState.canScrollForward || listState.canScrollBackward,
+                listState.layoutInfo.visibleItemsInfo.associate { it.key to it.offset },
             )
         }
             .distinctUntilChanged()
-            .collect { (index, offset, scrolling) ->
+            .collect { (index, offset, scrolling, canScroll, items) ->
                 if (scrolling) userHasScrolled = true
                 if (userHasScrolled) latestOnScrollInProgressChanged(scrolling)
 
                 when {
-                    index == 0 && offset <= topResetOffsetPx -> {
+                    !canScroll || (index == 0 && offset <= topResetOffsetPx) -> {
                         policy.reset()
                         if (!requestedVisible) {
                             requestedVisible = true
@@ -110,7 +121,11 @@ fun ObserveLazyListChromeVisibility(
                     }
 
                     else -> {
+                        // Crossing a small row is not necessarily enough movement to hide chrome.
+                        // Follow an item visible in both frames instead of assuming a full threshold.
+                        val anchor = items.keys.firstOrNull { it in previousItems }
                         val delta = when {
+                            anchor != null -> previousItems.getValue(anchor) - items.getValue(anchor)
                             index > previousIndex -> hideThresholdPx
                             index < previousIndex -> -revealThresholdPx
                             else -> offset - previousOffset
@@ -125,6 +140,7 @@ fun ObserveLazyListChromeVisibility(
 
                 previousIndex = index
                 previousOffset = offset
+                previousItems = items
             }
     }
 

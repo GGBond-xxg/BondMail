@@ -1,6 +1,7 @@
 package com.bond.mail.ui.theme
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.*
@@ -24,7 +25,7 @@ fun BondPageScaffold(
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val backdrop = rememberLayerBackdrop()
-    val glass = LocalUiStyle.current == UiStyle.LIQUID_GLASS && LocalGlassEffects.current
+    val chromeEffects = LocalTopChromeEffects.current
     var chromeVisible by remember { mutableStateOf(true) }
     val scrollConnection = rememberChromeScrollConnection(chromeVisible) { chromeVisible = it }
     Scaffold(
@@ -32,13 +33,13 @@ fun BondPageScaffold(
         containerColor = MaterialTheme.bondSurfaces.page,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
-            BondTopChrome(chromeVisible, backdrop.takeIf { glass }, content = topBar)
+            BondTopChrome(chromeVisible, backdrop.takeIf { chromeEffects }, content = topBar)
         },
         bottomBar = bottomBar,
     ) { padding ->
         CompositionLocalProvider(LocalGlassBackdrop provides null) {
             Box(Modifier.fillMaxSize().nestedScroll(scrollConnection)
-                .then(if (glass) Modifier.layerBackdrop(backdrop) else Modifier)) {
+                .then(if (chromeEffects) Modifier.layerBackdrop(backdrop).background(MaterialTheme.bondSurfaces.page) else Modifier)) {
                 content(padding)
             }
         }

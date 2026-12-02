@@ -88,6 +88,7 @@ internal val LiquidGlassTypography = Typography().let {
 val LocalGlassSettings = compositionLocalOf { com.bond.mail.data.settings.GlassSettings() }
 
 val LocalGlassEffects = staticCompositionLocalOf { false }
+internal val LocalTopChromeEffects = staticCompositionLocalOf { false }
 // Content-only sources for floating controls. Never provide a source to its own recorded subtree.
 val LocalGlassBackdrop = staticCompositionLocalOf<Backdrop?> { null }
 // Only separate-window dialogs/popups may read this whole-window source.
@@ -118,9 +119,11 @@ internal fun glassEffectsAllowed(requiredStyle: UiStyle = UiStyle.LIQUID_GLASS):
 @Composable
 internal fun GlassBackdropHost(content: @Composable () -> Unit) {
     val effects = glassEffectsAllowed()
+    val chromeEffects = effects || glassEffectsAllowed(UiStyle.MIUIX)
     val windowBackdrop = rememberLayerBackdrop()
     CompositionLocalProvider(
         LocalGlassEffects provides effects,
+        LocalTopChromeEffects provides chromeEffects,
         LocalGlassWindowBackdrop provides windowBackdrop.takeIf { effects },
     ) {
         Box(Modifier.fillMaxSize().then(if (effects) Modifier.layerBackdrop(windowBackdrop) else Modifier)) {
@@ -168,8 +171,11 @@ fun Modifier.glassSurface(
         backdrop = source,
         shape = { shape },
         effects = {
-            vibrancy()
-            blur((optics.blurRadius * if (prominent) 16f / 6f else 1f).dp.toPx())
+            if (!chrome) vibrancy()
+            // Keep saturated section labels from reading through the navigation layer.
+            val radius = if (chrome) maxOf(18f, optics.blurRadius * 2f)
+                else optics.blurRadius * if (prominent) 16f / 6f else 1f
+            blur(radius.dp.toPx())
             if (!chrome) lens((optics.refractionHeight * if (prominent) 20f / 12f else 1f).dp.toPx(),
                 (optics.refractionAmount * if (prominent) 1.5f else 1f).dp.toPx(), depthEffect = prominent,
                 chromaticAberrationAmount = optics.chromaticAberration)

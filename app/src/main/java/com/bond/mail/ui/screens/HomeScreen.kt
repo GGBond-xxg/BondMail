@@ -366,6 +366,7 @@ fun HomeScreen(
     }
 
     val glassEnabled = LocalGlassEffects.current
+    val chromeBackdropEnabled = com.bond.mail.ui.theme.LocalTopChromeEffects.current
     val glassBackdrop = rememberLayerBackdrop()
     val statusBarInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val topChromeHeight = statusBarInset + 68.dp
@@ -466,7 +467,7 @@ fun HomeScreen(
                     overscrollEffect = null,
                     modifier = Modifier
                         .then(if (miuixLayout) Modifier.overScrollVertical() else Modifier)
-                        .then(if (glassEnabled) Modifier.layerBackdrop(glassBackdrop) else Modifier)
+                        .then(if (chromeBackdropEnabled) Modifier.layerBackdrop(glassBackdrop).background(MaterialTheme.bondSurfaces.page) else Modifier)
                         .fillMaxSize()
                         .pointerInput(Unit) {
                             val touchSlop = viewConfiguration.touchSlop
@@ -699,7 +700,7 @@ fun HomeScreen(
         ) {
             BondTopChrome(
                 visible = chromeVisible || inSelectionMode || searchOverlayActive,
-                backdrop = glassBackdrop.takeIf { glassEnabled },
+                backdrop = glassBackdrop.takeIf { chromeBackdropEnabled },
                 modifier = Modifier.align(Alignment.TopCenter)
                     .bondStaggeredEntrance(entranceState, index = 0, verticalOffset = 8.dp),
             ) {

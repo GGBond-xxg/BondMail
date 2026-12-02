@@ -207,6 +207,7 @@ fun ContactsScreen(
     )
 
     val glassEnabled = LocalGlassEffects.current
+    val chromeBackdropEnabled = com.bond.mail.ui.theme.LocalTopChromeEffects.current
     val contactBackdrop = rememberLayerBackdrop()
     val statusBarInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val topChromeHeight = statusBarInset + 68.dp
@@ -341,7 +342,7 @@ fun ContactsScreen(
             .background(MaterialTheme.bondSurfaces.page),
     ) {
         contactList(
-            Modifier.fillMaxSize().then(if (glassEnabled) Modifier.layerBackdrop(contactBackdrop) else Modifier),
+            Modifier.fillMaxSize().then(if (chromeBackdropEnabled) Modifier.layerBackdrop(contactBackdrop).background(MaterialTheme.bondSurfaces.page) else Modifier),
             PaddingValues(start = if (miuixLayout) 12.dp else 16.dp, end = if (miuixLayout) 12.dp else 16.dp,
                 top = topChromeHeight + 6.dp, bottom = listBottomContentPadding),
             listState, false,
@@ -350,7 +351,7 @@ fun ContactsScreen(
         CompositionLocalProvider(LocalGlassBackdrop provides contactBackdrop.takeIf { glassEnabled }) {
             BondTopChrome(
                 visible = chromeVisible || searchOverlayActive,
-                backdrop = contactBackdrop.takeIf { glassEnabled },
+                backdrop = contactBackdrop.takeIf { chromeBackdropEnabled },
                 modifier = Modifier.align(Alignment.TopCenter)
                     .bondStaggeredEntrance(entranceState, index = 0, verticalOffset = 8.dp),
             ) {

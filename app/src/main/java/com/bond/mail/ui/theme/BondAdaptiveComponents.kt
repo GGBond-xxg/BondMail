@@ -114,7 +114,7 @@ fun BondTopAppBar(
         )
 
         UiStyle.MIUIX -> Row(
-            modifier.fillMaxWidth().background(containerColor).statusBarsPadding()
+            modifier.fillMaxWidth().background(if (LocalTopChromeBackdropActive.current) Color.Transparent else containerColor).statusBarsPadding()
                 .height(64.dp).padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

@@ -74,6 +74,9 @@ internal val MAIL_LAYOUT_REPAIR_SCRIPT = """
           if(root.dataset.bondmailDisplayMode==='ORIGINAL') continue;
           const wrap=document.createElement('bondmail-table-scroll');
           set(wrap,'display','block');set(wrap,'width','100%');set(wrap,'max-width','100%');
+          // A percentage scroll wrapper inside a table cell otherwise contributes its child's
+          // full min-content width to every ancestor table, widening the entire message.
+          set(wrap,'contain','inline-size');set(wrap,'min-width','0');
           set(wrap,'overflow-x','auto');set(wrap,'margin','8px 0 16px');
           wrap.tabIndex=0;
           wrap.setAttribute('role','region');

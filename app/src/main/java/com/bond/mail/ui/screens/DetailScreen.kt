@@ -646,6 +646,7 @@ fun DetailScreen(
     androidx.compose.runtime.SideEffect { sharedDock?.readerVisible = chromeVisible }
 
     val glassEnabled = LocalGlassEffects.current
+    val chromeBackdropEnabled = com.bond.mail.ui.theme.LocalTopChromeEffects.current
     val glassBackdrop = rememberLayerBackdrop()
     Box(modifier.fillMaxSize()) {
         Surface(
@@ -659,7 +660,7 @@ fun DetailScreen(
         // One parent transform makes the complete mail sheet move atomically.
         Box(
             modifier = Modifier.fillMaxSize()
-                .then(if (glassEnabled) Modifier.layerBackdrop(glassBackdrop) else Modifier),
+                .then(if (chromeBackdropEnabled) Modifier.layerBackdrop(glassBackdrop).background(MaterialTheme.bondSurfaces.page) else Modifier),
         ) {
         val hasDisplayBody = item.hasDisplayBody()
         when {
@@ -905,7 +906,7 @@ fun DetailScreen(
         ) {
             BondTopChrome(
                 visible = chromeVisible,
-                backdrop = glassBackdrop.takeIf { glassEnabled },
+                backdrop = glassBackdrop.takeIf { chromeBackdropEnabled },
                 modifier = Modifier.align(Alignment.TopCenter)
                     .onSizeChanged { measuredTopBarHeight = it.height },
             ) {
@@ -1209,8 +1210,9 @@ internal fun MailHtmlView(
     // bar does not leave an unconsumed blank strip on high-density phones.
     val chromeHideThresholdPx = with(density) { 72.dp.roundToPx() }
     val chromeRevealThresholdPx = with(density) { 56.dp.roundToPx() }
-    val gestureHideThresholdPx = with(density) { 52.dp.toPx() }
-    val gestureRevealThresholdPx = with(density) { 44.dp.toPx() }
+    val chromeScrollPolicy = remember(cacheKey, chromeHideThresholdPx, chromeRevealThresholdPx) {
+        com.bond.mail.ui.motion.ChromeScrollPolicy(chromeHideThresholdPx.toFloat(), chromeRevealThresholdPx.toFloat())
+    }
     val topContentInsetCssPx = topContentInset.value.roundToInt()
     val subjectBlockHeightCssPx = headerLayout.subjectBlockHeight.value.roundToInt().coerceAtLeast(1)
     val subjectFontSizeSp = headerLayout.subjectFontSize.value
@@ -1527,8 +1529,7 @@ internal fun MailHtmlView(
                             // Keep the remaining finger after pointer-up out of pull/stretch too.
                             if (holder.multiTouch) {
                                 holder.touchLastY = event.rawY
-                                holder.touchAccumulator = 0f
-                                holder.touchDirection = 0
+                                chromeScrollPolicy.reset()
                                 if (holder.topPullActive) {
                                     holder.topPullActive = false
                                     latestOnTopPullRelease()
@@ -1554,13 +1555,11 @@ internal fun MailHtmlView(
                                     holder.touchStartX = event.rawX
                                     holder.touchStartY = event.rawY
                                     holder.touchTravel = 0f
-                                    holder.touchAccumulator = 0f
-                                    holder.touchDirection = 0
+                                    chromeScrollPolicy.reset()
                                 }
 
                                 MotionEvent.ACTION_MOVE -> {
                                     val fingerDelta = event.rawY - holder.touchLastY
-                                    val scrollDelta = -fingerDelta
                                     holder.touchLastY = event.rawY
                                     holder.touchTravel += abs(fingerDelta)
                                     val webView = view as? WebView
@@ -1570,43 +1569,15 @@ internal fun MailHtmlView(
                                     if (shouldDriveTopPull) {
                                         val pull = latestOnTopPullDelta(fingerDelta)
                                         holder.topPullActive = pull > 0.5f
-                                        holder.touchAccumulator = 0f
-                                        holder.touchDirection = 0
+                                        chromeScrollPolicy.reset()
                                         if (!holder.requestedChromeVisible) {
                                             holder.requestedChromeVisible = true
                                             latestOnChromeVisibilityChanged(true)
                                         }
                                     }
 
-                                    if (!holder.topPullActive && !shouldDriveTopPull) {
-                                        val direction = scrollDelta.compareTo(0f)
-                                        if (direction != 0) {
-                                            if (
-                                                holder.touchDirection != 0 &&
-                                                direction != holder.touchDirection
-                                            ) {
-                                                holder.touchAccumulator = 0f
-                                            }
-                                            holder.touchAccumulator += scrollDelta
-                                            holder.touchDirection = direction
-
-                                            when {
-                                                holder.touchAccumulator >= gestureHideThresholdPx &&
-                                                    holder.requestedChromeVisible -> {
-                                                    holder.requestedChromeVisible = false
-                                                    holder.touchAccumulator = 0f
-                                                    latestOnChromeVisibilityChanged(false)
-                                                }
-
-                                                holder.touchAccumulator <= -gestureRevealThresholdPx &&
-                                                    !holder.requestedChromeVisible -> {
-                                                    holder.requestedChromeVisible = true
-                                                    holder.touchAccumulator = 0f
-                                                    latestOnChromeVisibilityChanged(true)
-                                                }
-                                            }
-                                        }
-                                    }
+                                    // Finger travel is not content travel: short mail and an edge
+                                    // drag must not hide either bar. The scroll callback owns this.
                                 }
 
                                 MotionEvent.ACTION_UP,
@@ -1630,8 +1601,6 @@ internal fun MailHtmlView(
                                                 "canDown=${webView?.canScrollVertically(1) == true}",
                                         )
                                     }
-                                    holder.touchAccumulator = 0f
-                                    holder.touchDirection = 0
                                 }
                             }
                             false
@@ -1645,42 +1614,16 @@ internal fun MailHtmlView(
                                 holder.topPullActive = false
                                 latestOnTopPullRelease()
                             }
-                            if (scrollY <= 8) {
-                                holder.chromeScrollAccumulator = 0
-                                holder.chromeScrollDirection = 0
-                                // Do not immediately undo an upward gesture that has only moved a
-                                // short message by a few pixels. Reveal automatically only while the
-                                // document is actually moving back toward its top edge.
-                                if (oldScrollY > scrollY && !holder.requestedChromeVisible) {
-                                    holder.requestedChromeVisible = true
-                                    latestOnChromeVisibilityChanged(true)
-                                }
-                            } else {
-                                val delta = scrollY - oldScrollY
-                                val direction = delta.compareTo(0)
-                                if (direction != 0) {
-                                    if (
-                                        holder.chromeScrollDirection != 0 &&
-                                        direction != holder.chromeScrollDirection
-                                    ) {
-                                        holder.chromeScrollAccumulator = 0
-                                    }
-                                    holder.chromeScrollAccumulator += delta
-                                    holder.chromeScrollDirection = direction
-                                }
-
-                                when {
-                                    holder.chromeScrollAccumulator >= chromeHideThresholdPx && holder.requestedChromeVisible -> {
-                                        holder.requestedChromeVisible = false
-                                        holder.chromeScrollAccumulator = 0
-                                        latestOnChromeVisibilityChanged(false)
-                                    }
-                                    holder.chromeScrollAccumulator <= -chromeRevealThresholdPx && !holder.requestedChromeVisible -> {
-                                        holder.requestedChromeVisible = true
-                                        holder.chromeScrollAccumulator = 0
-                                        latestOnChromeVisibilityChanged(true)
-                                    }
-                                }
+                            val range = (contentHeight * scale - height).coerceAtLeast(0f)
+                            val next = chromeScrollPolicy.scroll(
+                                delta = (scrollY - oldScrollY).toFloat(),
+                                visible = holder.requestedChromeVisible,
+                                atStart = scrollY <= 8,
+                                scrollRange = range,
+                            )
+                            if (next != holder.requestedChromeVisible) {
+                                holder.requestedChromeVisible = next
+                                latestOnChromeVisibilityChanged(next)
                             }
                         }
                         webViewClient = object : WebViewClient() {
@@ -1958,10 +1901,7 @@ internal fun MailHtmlView(
                             pageVisible = false
                             webView.scrollTo(0, 0)
                             latestOnContentScrollChanged(0)
-                            holder.chromeScrollAccumulator = 0
-                            holder.chromeScrollDirection = 0
-                            holder.touchAccumulator = 0f
-                            holder.touchDirection = 0
+                            chromeScrollPolicy.reset()
                             holder.touchTravel = 0f
                             holder.requestedChromeVisible = true
                             latestOnChromeVisibilityChanged(true)
@@ -2614,14 +2554,10 @@ private class WebContentHolder(
     var hasCommittedContent: Boolean = false,
     var scrollToTopOnCommit: Boolean = false,
     var requestedChromeVisible: Boolean = true,
-    var chromeScrollAccumulator: Int = 0,
-    var chromeScrollDirection: Int = 0,
     var touchLastY: Float = 0f,
     var touchStartX: Float = 0f,
     var touchStartY: Float = 0f,
     var touchTravel: Float = 0f,
-    var touchAccumulator: Float = 0f,
-    var touchDirection: Int = 0,
     var multiTouch: Boolean = false,
     var zoomSettlingUntil: Long = 0L,
     var topPullActive: Boolean = false,

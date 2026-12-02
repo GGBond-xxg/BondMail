@@ -4,6 +4,18 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ChromeScrollPolicyTest {
+    @Test fun shortPagesKeepChromeVisibleAndClearPendingMovement() {
+        val policy = ChromeScrollPolicy(52f, 52f)
+        assertTrue(policy.scroll(40f, true))
+        repeat(5) {
+            assertTrue(policy.scroll(500f, true, scrollRange = 0f))
+            assertTrue(policy.scroll(30f, true, scrollRange = 30f))
+        }
+        assertTrue(policy.scroll(20f, true, scrollRange = 500f))
+        assertFalse(policy.scroll(40f, true, scrollRange = 500f))
+        assertTrue(policy.scroll(0f, false, scrollRange = 30f))
+    }
+
     @Test fun readingHidesChromeAndReturningRevealsIt() {
         val policy = ChromeScrollPolicy(52f, 52f)
         assertTrue(policy.scroll(30f, true))
