@@ -49,7 +49,7 @@ class InlineTranslationLayoutTest {
         val zoomed = mutableStateOf(true)
         val imagesPending = mutableStateOf(true)
         val attachmentPending = mutableStateOf(true)
-        val copyFeedback = mutableStateOf<String?>(null)
+        val copyResult = mutableStateOf<Boolean?>(null)
         val context = instrumentation.targetContext
         val container = (context.applicationContext as MailApplication).container
         val fixture = MessageEntity(id = "translation-controls-offline", accountId = "offline", folderType = "INBOX",
@@ -84,7 +84,6 @@ class InlineTranslationLayoutTest {
                                     val offset = animateChromeOffset(visible.value, 124.dp, "test-dock")
                                     MessageTranslationActions(state, true,
                                         Modifier.align(Alignment.BottomCenter).widthIn(max = com.bond.mail.ui.theme.BottomDockDefaults.MaxWidth).navigationBarsPadding().padding(start = 12.dp, end = 12.dp, bottom = bottom),
-                                        feedback = copyFeedback.value,
                                         attachmentAction = if (attachmentPending.value) { {
                                             MessageFloatingIconAction(Icons.Default.AttachFile, "Download attachments",
                                                 onClick = { attachmentPending.value = false })
@@ -93,7 +92,7 @@ class InlineTranslationLayoutTest {
                                             MessageFloatingIconAction(Icons.Default.Image, "Load images", onClick = { imagesPending.value = false })
                                         } } else null,
                                         verificationAction = { VerificationCodeAction(fixture, container, onResult = { copied ->
-                                            copyFeedback.value = context.getString(if (copied) R.string.verification_code_copied else R.string.verification_code_copy_failed)
+                                            copyResult.value = copied
                                         }) },
                                         zoomResetAction = if (zoomed.value) { {
                                             MessageFloatingIconAction(Icons.Default.RestartAlt, "Reset zoom", onClick = { zoomed.value = false })
@@ -154,14 +153,15 @@ class InlineTranslationLayoutTest {
             scenario.onActivity { previousClip = clipboard.primaryClip }
             try {
                 copy.click()
-                val shown = device.wait(Until.hasObject(By.text(context.getString(R.string.verification_code_copied))), 3000)
-                assertEquals("Copy callback reports success", context.getString(R.string.verification_code_copied), copyFeedback.value)
-                assertTrue("Copy success feedback must be shown", shown)
+                val copyDeadline = android.os.SystemClock.uptimeMillis() + 3000
+                while (copyResult.value == null && android.os.SystemClock.uptimeMillis() < copyDeadline) Thread.sleep(50)
+                assertEquals("Copy callback reports success", true, copyResult.value)
+                assertEquals("Copy feedback must not move the action row", copyBounds,
+                    device.findObject(By.desc("复制验证码")).visibleBounds)
                 scenario.onActivity { assertEquals("817263", clipboard.primaryClip?.getItemAt(0)?.text?.toString()) }
             } finally {
                 scenario.onActivity { previousClip?.let(clipboard::setPrimaryClip) ?: clipboard.clearPrimaryClip() }
             }
-            scenario.onActivity { copyFeedback.value = null }
             original.click()
             instrumentation.waitForIdleSync()
             assertTrue(state.showOriginal)

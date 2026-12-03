@@ -36,9 +36,10 @@ internal fun VerificationCodeAction(message: MessageEntity, container: AppContai
     val scope = rememberCoroutineScope()
     var copying by remember(message.id) { mutableStateOf(false) }
     val reportResult: (Boolean) -> Unit = { copied ->
-        if (onResult != null) onResult(copied)
-        else Toast.makeText(context, if (copied) R.string.verification_code_copied
+        // Some system variants suppress automatic clipboard feedback. Use a native text toast.
+        Toast.makeText(context, if (copied) R.string.verification_code_copied
             else R.string.verification_code_copy_failed, Toast.LENGTH_SHORT).show()
+        onResult?.invoke(copied)
     }
     MessageFloatingIconAction(
         icon = Icons.Outlined.ContentCopy,

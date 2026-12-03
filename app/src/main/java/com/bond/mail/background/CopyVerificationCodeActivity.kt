@@ -28,9 +28,9 @@ class CopyVerificationCodeActivity : ComponentActivity() {
                 val message = intent.getStringExtra("message_id")?.let { container.repository.messageNow(it) }
                 if (message != null && window.decorView.hasWindowFocus()) {
                     val copied = container.copyVerificationCode(message)
-                    if (copied && android.os.Build.VERSION.SDK_INT < 33) {
-                        Toast.makeText(this@CopyVerificationCodeActivity, R.string.verification_code_copied, Toast.LENGTH_SHORT).show()
-                    }
+                    Toast.makeText(this@CopyVerificationCodeActivity,
+                        if (copied) R.string.verification_code_copied else R.string.verification_code_copy_failed,
+                        Toast.LENGTH_SHORT).show()
                 }
             } catch (error: CancellationException) {
                 throw error

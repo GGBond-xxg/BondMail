@@ -255,14 +255,6 @@ fun DetailScreen(
     var rendererRecoveryCount by remember(messageId) { mutableStateOf(0) }
     var firstContentReadyReported by remember(messageId) { mutableStateOf(false) }
     var activeMailWebView by remember(messageId) { mutableStateOf<WebView?>(null) }
-    var copyFeedback by remember(messageId) { mutableStateOf<String?>(null) }
-    var copyFeedbackVersion by remember(messageId) { mutableIntStateOf(0) }
-    LaunchedEffect(copyFeedbackVersion) {
-        if (copyFeedback != null) {
-            kotlinx.coroutines.delay(2500)
-            copyFeedback = null
-        }
-    }
     val mailContentScrollY = remember(messageId) { mutableIntStateOf(0) }
     val reportFirstContentReady = {
         if (!firstContentReadyReported) {
@@ -997,18 +989,13 @@ fun DetailScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 MessageTranslationActions(translation, enabled = !bodyLoading && !bodyLoadFailed,
-                    feedback = copyFeedback,
                     attachmentAction = if (hasPendingAttachments) {
                         { MessageFloatingIconAction(Icons.Default.AttachFile, tr("download_attachments"),
                             enabled = !bodyLoading && downloadingAttachmentIndex == null,
                             onClick = ::openAttachments) }
                     } else null,
                     verificationAction = if (verificationCode != null) {
-                        { VerificationCodeAction(item, container, onResult = { copied ->
-                            copyFeedback = context.getString(if (copied) com.bond.mail.R.string.verification_code_copied
-                                else com.bond.mail.R.string.verification_code_copy_failed)
-                            copyFeedbackVersion++
-                        }) }
+                        { VerificationCodeAction(item, container) }
                     } else null,
                     zoomResetAction = if (abs((activeMailWebView?.mailBodyZoomController()?.factor ?: 1f) - 1f) > .01f) {
                         { MessageFloatingIconAction(Icons.Default.RestartAlt, tr("mail_zoom_reset"),
@@ -1098,13 +1085,12 @@ internal fun MessageTranslationActions(translation: InlineMailTranslationState, 
     extraAction: (@Composable () -> Unit)? = null,
     verificationAction: (@Composable () -> Unit)? = null,
     zoomResetAction: (@Composable () -> Unit)? = null,
-    attachmentAction: (@Composable () -> Unit)? = null,
-    feedback: String? = null) {
+    attachmentAction: (@Composable () -> Unit)? = null) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (feedback != null || translation.busy || translation.error != null) Box(modifier =
+        if (translation.busy || translation.error != null) Box(modifier =
             if (LocalUiStyle.current == UiStyle.LIQUID_GLASS) Modifier.glassSurface(shape = RoundedCornerShape(20.dp), prominent = true)
             else Modifier.background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(20.dp))) {
-            Text(feedback ?: if (translation.busy) tr("translation_working") + " ${translation.progress.first}/${translation.progress.second}"
+            Text(if (translation.busy) tr("translation_working") + " ${translation.progress.first}/${translation.progress.second}"
                 else tr(translation.error!!), modifier = Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurface)
         }
