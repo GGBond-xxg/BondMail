@@ -29,8 +29,8 @@ android {
         applicationId = "com.bond.mail"
         minSdk = 26
         targetSdk = 36
-        versionCode = 236
-        versionName = "1.6.5.8"
+        versionCode = 237
+        versionName = "1.6.5.9"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
     }
