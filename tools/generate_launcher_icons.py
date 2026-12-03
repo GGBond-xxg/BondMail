@@ -138,6 +138,12 @@ def main():
         brand.getroot().set(ANDROID + attribute, "56")
     brand.getroot().find("group").set(ANDROID + "translateX", "-26")
     brand.getroot().find("group").set(ANDROID + "translateY", "-26")
+    # Only in-app branding reverses yellow/blue; launcher artwork stays unchanged.
+    brand_colors = {"#4285F4": "#FBBC04", "#FBBC04": "#4285F4"}
+    for item in brand.getroot().iter("item"):
+        color = item.get(ANDROID + "color")
+        if color in brand_colors:
+            item.set(ANDROID + "color", brand_colors[color])
     ET.indent(brand, space="    ")
     brand.write(RES / "drawable/bondmail_brand_foreground.xml", encoding="utf-8", xml_declaration=True)
     art = render_art()

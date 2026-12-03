@@ -55,8 +55,8 @@ def make_vector():
 
     # Selected variant C: saturated colors with one restrained glass reflection.
     # Avoid the pale inner rim and heavy bevel that washed out toolbar-size icons.
-    layer(6.2, gradient("sweep", ("#F4B400", "#30A768", "#30A768", "#4285F4",
-                                "#4285F4", "#EA5149", "#EA5149", "#F4B400", "#F4B400")))
+    layer(6.2, gradient("sweep", ("#4285F4", "#30A768", "#30A768", "#F4B400",
+                                "#F4B400", "#EA5149", "#EA5149", "#4285F4", "#4285F4")))
     layer(4.5, gradient("linear", ("#66FFFFFF", "#32FFFFFF", "#05FFFFFF",
                                   "#24FFFFFF", "#06FFFFFF")), dx=-.15, dy=-.55)
     return vector
