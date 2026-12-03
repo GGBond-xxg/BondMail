@@ -112,6 +112,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
@@ -1096,7 +1097,11 @@ internal fun ElasticRefreshContainer(
             contentPadding = PaddingValues(top = indicatorTop + indicatorShift),
             color = com.bond.mail.ui.components.mailLoadingIndicatorColor(),
             refreshTexts = listOf("", "", "", ""),
-            content = content,
+            content = {
+                // The header is offset below our fixed app bar, into the list's top padding.
+                // Draw the opaque list behind it so that padding cannot cover the indicator.
+                Box(Modifier.zIndex(-1f)) { content() }
+            },
         )
         return
     }
