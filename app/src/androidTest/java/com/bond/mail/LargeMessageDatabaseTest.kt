@@ -9,6 +9,7 @@ import com.bond.mail.data.db.MessageEntity
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
@@ -67,7 +68,8 @@ class LargeMessageDatabaseTest {
             val updated = CompletableDeferred<Unit>()
             val emissions = async {
                 withTimeout(30000) {
-                    dao.observeById(original.id).onEach {
+                    // Room can repeat unchanged rows; verify meaningful body changes.
+                    dao.observeById(original.id).distinctUntilChanged().onEach {
                         if (it == original) first.complete(Unit)
                         if (it == changed) updated.complete(Unit)
                     }.take(3).toList()

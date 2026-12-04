@@ -784,6 +784,9 @@ class AddAccountViewModel(
 }
 
 class SettingsViewModel(private val container: AppContainer) : ViewModel() {
+    val bodyCacheLimit = container.database.messageDao().observeBodyCacheLimit()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, 100)
+    suspend fun saveBodyCacheLimit(value: Int) = container.database.messageDao().setBodyCacheLimit(value)
     val settings = container.settings.settings.stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
     val accounts = container.repository.accounts.stateIn(
         viewModelScope,

@@ -286,6 +286,17 @@ internal object MailWebViewCache {
             replaceAppleBrandLogo(document)
         }
         markRemoteImagesAsync(document)
+        if (darkMode && header.displayMode == MailDisplayMode.AUTO) {
+            // This public CDN explicitly allows anonymous CORS. Read the already requested
+            // pixels to distinguish paper diagrams from photos; no proxy or extra fetch.
+            document.select("img[src]").forEach { image ->
+                val uri = runCatching { java.net.URI(image.attr("src")) }.getOrNull()
+                if (uri?.scheme == "https" && uri.host == "cdn.zaticdn.com") {
+                    image.attr("crossorigin", "anonymous")
+                    image.attr("data-bondmail-readable-artwork", "true")
+                }
+            }
+        }
         normalizeKnownBrandLogoImages(document)
         if (samsungSender) {
             markSamsungLogoImages(document)
@@ -297,6 +308,8 @@ internal object MailWebViewCache {
             markCathayNightArtwork(document)
             markOkxNightArtwork(document)
             markSparkNightArtwork(document)
+            markZaNightArtwork(document)
+            markSamsungNightArtwork(document)
             removeVerifiedSolidBackgroundImages(document)
         }
         enhanceKnownSenderBranding(
@@ -304,6 +317,8 @@ internal object MailWebViewCache {
             isFacebookSender = facebookSender,
         )
         normalizeNewsletterPhotoGrids(document)
+        document.select("td,th").filter { it.text().isBlank() && it.select("img,svg,picture").isNotEmpty() }
+            .forEach { it.addClass("bondmail-media-only-cell") }
         markHorizontalIconRows(document)
         markHorizontalIconStrips(
             document = document,
@@ -608,6 +623,16 @@ internal object MailWebViewCache {
               #bondmail-message-body [class*="total" i]{
                 min-width:max-content!important;max-width:none!important;
                 white-space:nowrap!important;overflow-wrap:normal!important;word-break:normal!important
+              }
+              /* Right-aligned portraits/logos are not amount columns. Their intrinsic image
+                 width must not force a newsletter wider than the phone. */
+              #bondmail-message-body td.bondmail-media-only-cell,
+              #bondmail-message-body th.bondmail-media-only-cell{
+                min-width:0!important;max-width:100%!important;
+                white-space:normal!important;overflow-wrap:anywhere!important
+              }
+              #bondmail-message-body .bondmail-media-only-cell img:not([style*="object-fit" i]){
+                height:auto!important
               }
               #bondmail-message-body > .bondmail-root-content h1,
               #bondmail-message-body > .bondmail-root-content h2,

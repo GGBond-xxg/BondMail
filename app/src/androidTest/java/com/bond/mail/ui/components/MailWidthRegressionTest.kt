@@ -13,6 +13,18 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 class MailWidthRegressionTest {
+    @Test fun fixedNewsletterCardColumnsShrinkTogetherOnPhones() = runBlocking {
+        verifyWidth("""<table width='480'><tr><td><table width='100%'><tr>
+            <td width='128' style='padding-right:15px'>First newsletter card</td>
+            <td width='128' style='padding-right:15px'>Second newsletter card</td>
+            <td width='128'>Third newsletter card</td></tr></table></td></tr></table>""", expectDataTableScroll = false)
+    }
+
+    @Test fun rightAlignedNewsletterPortraitIsNotTreatedAsAnAmountColumn() = runBlocking {
+        verifyWidth("""<table width='600' style='width:600px'><tr><td width='200'>Speaker introduction and event details that wrap on a phone.</td>
+            <td align='right'><table width='100%'><tr><td align='right'><img width='276' height='367' src='cid:portrait'></td></tr></table></td></tr></table>""", expectDataTableScroll = false)
+    }
+
     @Test fun nestedDataTableScrollsWithoutWideningTheMessage() = runBlocking {
         verifyWidth("""<html><body><table width="100%"><tr><td style="padding:16px">
           <h2>Release workflow results</h2><table width="100%"><tr><td>
@@ -37,7 +49,7 @@ class MailWidthRegressionTest {
         verifyWidth(html)
     }
 
-    private suspend fun verifyWidth(html: String) {
+    private suspend fun verifyWidth(html: String, expectDataTableScroll: Boolean = true) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val document = MailWebViewCache.preparedDocument(key = "reported-width-${System.nanoTime()}", html = html,
@@ -72,9 +84,8 @@ class MailWidthRegressionTest {
                 view.evaluateJavascript("""(function(){
                   const root=document.getElementById('bondmail-message-body');
                   const wrap=root.querySelector('bondmail-table-scroll');
-                  if(!wrap)return [false];
-                  wrap.scrollLeft=80;
-                  return [true,root.scrollWidth,root.clientWidth,wrap.clientWidth,wrap.scrollWidth,wrap.scrollLeft,
+                  if(wrap)wrap.scrollLeft=80;
+                  return [!!wrap,root.scrollWidth,root.clientWidth,wrap?.clientWidth || 0,wrap?.scrollWidth || 0,wrap?.scrollLeft || 0,
                     [...root.querySelectorAll('table')].filter(e=>!e.closest('bondmail-table-scroll'))
                     .every(e=>e.getBoundingClientRect().right<=root.getBoundingClientRect().right+2)];
                 })()""") {
@@ -82,10 +93,10 @@ class MailWidthRegressionTest {
                 }
             }
             assertTrue(done.await(5, TimeUnit.SECONDS))
-            assertTrue("Data table needs its own scroll region", geometry.getBoolean(0))
+            assertEquals("Data table scroll region", expectDataTableScroll, geometry.getBoolean(0))
             assertTrue("Body must fit the viewport: $geometry", geometry.getInt(1) <= geometry.getInt(2) + 2)
-            assertTrue("Table must remain independently scrollable: $geometry", geometry.getInt(4) > geometry.getInt(3))
-            assertTrue("Horizontal table scroll must work", geometry.getInt(5) > 0)
+            if (expectDataTableScroll) assertTrue("Table must remain independently scrollable: $geometry", geometry.getInt(4) > geometry.getInt(3))
+            if (expectDataTableScroll) assertTrue("Horizontal table scroll must work", geometry.getInt(5) > 0)
             assertTrue("Outer layout must not clip titles or buttons", geometry.getBoolean(6))
         } finally { instrumentation.runOnMainSync { view.destroy() } }
     }

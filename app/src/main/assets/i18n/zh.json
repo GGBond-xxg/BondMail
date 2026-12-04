@@ -660,5 +660,14 @@
   "account_authorization": "更新授权信息",
   "account_authorization_optional": "可选，仅在密码或授权失效时更改。",
   "widget_edit_target": "正在编辑",
-  "widget_new": "新建小部件"
+  "widget_new": "新建小部件",
+  "storage_cache": "存储与缓存",
+  "storage_cache_summary": "查看与清理缓存",
+  "body_cache_limit": "正文缓存",
+  "body_cache_limit_summary": "%s 封 · 最近优先",
+  "body_cache_limit_note": "超额自动淘汰旧正文，保留列表和草稿。",
+  "body_cache_limit_count": "数量（封）",
+  "body_cache_limit_default": "默认 100 封，所有账号共用。",
+  "body_cache_limit_range": "请输入 1–10000 之间的整数",
+  "body_cache_limit_failed": "未能保存，请重试"
 }

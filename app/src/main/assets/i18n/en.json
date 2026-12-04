@@ -660,5 +660,14 @@
   "account_authorization": "Update authorization",
   "account_authorization_optional": "Optional. Change only when your password or authorization expires.",
   "widget_edit_target": "Editing",
-  "widget_new": "New widget"
+  "widget_new": "New widget",
+  "storage_cache": "Storage & cache",
+  "storage_cache_summary": "View & clear cache",
+  "body_cache_limit": "Message cache",
+  "body_cache_limit_summary": "%s messages · Recent first",
+  "body_cache_limit_note": "Remove older cached bodies only. Keep mail lists and drafts.",
+  "body_cache_limit_count": "Messages",
+  "body_cache_limit_default": "Default: 100 · All accounts",
+  "body_cache_limit_range": "Enter a number from 1 to 10000",
+  "body_cache_limit_failed": "Could not save. Please try again."
 }

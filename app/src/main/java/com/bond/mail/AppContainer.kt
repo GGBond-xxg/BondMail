@@ -147,6 +147,8 @@ class AppContainer(context: Context) {
             migration10To11,
             com.bond.mail.data.db.PRODUCTIVITY_MIGRATION,
             com.bond.mail.data.db.HTML_OUTBOX_MIGRATION,
+            com.bond.mail.data.db.MESSAGE_BODY_CACHE_MIGRATION,
+            com.bond.mail.data.db.MESSAGE_BODY_CACHE_POLICY_MIGRATION,
         )
         .build()
     val settings = SettingsStore(context)

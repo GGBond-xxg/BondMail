@@ -27,6 +27,91 @@ import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.atomic.AtomicInteger
 
 class MailDarkModeTest {
+    @Test fun removingIllustrationPaperPreservesInternalWhiteDetailsAndColors() = runBlocking {
+        val bitmap=android.graphics.Bitmap.createBitmap(320,160,android.graphics.Bitmap.Config.ARGB_8888)
+        bitmap.eraseColor(android.graphics.Color.WHITE)
+        val canvas=android.graphics.Canvas(bitmap)
+        val paint=android.graphics.Paint().apply { color=android.graphics.Color.rgb(0,200,150) }
+        canvas.drawRect(30f,30f,290f,130f,paint)
+        paint.color=android.graphics.Color.WHITE;canvas.drawRect(140f,60f,180f,100f,paint)
+        val bytes=java.io.ByteArrayOutputStream()
+        bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,bytes);bitmap.recycle()
+        val source="data:image/png;base64,"+android.util.Base64.encodeToString(bytes.toByteArray(),android.util.Base64.NO_WRAP)
+        render(prepare("<img id='illustration' width='320' height='160' src='$source'>",true)) { view ->
+            evaluate(view,"const e=document.getElementById('illustration');e.dataset.bondmailNightArtwork='paper-cutout';return [true];")
+            adapt(view)
+            Thread.sleep(150)
+            val pixels=evaluate(view,"""
+                const e=document.getElementById('illustration'),c=document.createElement('canvas');c.width=320;c.height=160;
+                const x=c.getContext('2d');x.drawImage(e,0,0);
+                return [[...x.getImageData(0,0,1,1).data],[...x.getImageData(50,50,1,1).data],
+                  [...x.getImageData(160,80,1,1).data]];
+            """.trimIndent())
+            assertEquals(0,pixels.getJSONArray(0).getInt(3))
+            assertEquals("[0,200,150,255]",pixels.getJSONArray(1).toString())
+            assertEquals("[255,255,255,255]",pixels.getJSONArray(2).toString())
+        }
+    }
+    /** Opt-in visual QA of explicitly selected cached mail; no links or account flags are changed. */
+    @Test fun previewCachedMailWhenExplicitlyRequested() {
+        val ids = InstrumentationRegistry.getArguments().getString("previewMailIds")?.split(',').orEmpty()
+        org.junit.Assume.assumeTrue(ids.isNotEmpty())
+        data class Sample(val id: String, val html: String, val subject: String, val sender: String, val name: String)
+        val samples = android.database.sqlite.SQLiteDatabase.openDatabase(
+            instrumentation.targetContext.getDatabasePath("bond_mail.db").path, null,
+            android.database.sqlite.SQLiteDatabase.OPEN_READONLY).use { db ->
+            ids.map { id -> db.rawQuery("SELECT bodyHtml,subject,senderAddress,senderName FROM messages WHERE id=?", arrayOf(id)).use {
+                if (android.os.Build.VERSION.SDK_INT >= 28 && it is android.database.sqlite.SQLiteCursor)
+                    it.window = android.database.CursorWindow("Mail preview", 16L * 1024 * 1024)
+                assertTrue(it.moveToFirst()); Sample(id,it.getString(0),it.getString(1),it.getString(2),it.getString(3))
+            } }
+        }
+        val selected = mutableStateOf(samples.first())
+        val active = AtomicReference<WebView?>()
+        val ready = AtomicInteger()
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            var installed = false
+            val deadline = System.currentTimeMillis() + 20_000
+            while (!installed && System.currentTimeMillis() < deadline) {
+                scenario.onActivity { installed = MainActivity::class.java.getDeclaredField("contentInstalled")
+                    .apply { isAccessible = true }.getBoolean(it) }
+                if (!installed) Thread.sleep(50)
+            }
+            assertTrue(installed)
+            scenario.onActivity { activity -> activity.setContent {
+                val sample = selected.value
+                val header = MailWebHeader(subject=sample.subject,senderName=sample.name,senderAddress=sample.sender,
+                    recipient="",dateLabel="",avatarText=sample.name.take(1))
+                BondMailTheme(AppSettings(themeMode=ThemeMode.DARK)) { JsonStringsProvider("en") {
+                    MailHtmlView(cacheKey="visual-audit-${sample.id}",html=sample.html,header=header,
+                        headerLayout=rememberMailHeaderLayout(header.subject),loadImages=true,topContentInset=64.dp,
+                        onTopPullDelta={0f},onTopPullRelease={},onWebViewChanged={active.set(it)},onRemoteImagesChanged={},
+                        onExternalLink={},onAttachmentClick={},onChromeVisibilityChanged={},onContentScrollChanged={},
+                        onRenderStarted={},onDocumentReady={ready.incrementAndGet()},onRenderFailure={throw AssertionError("Preview failed")},
+                        onRendererGone={throw AssertionError("Preview renderer lost")},modifier=Modifier.fillMaxSize())
+                } }
+            } }
+            for ((index,sample) in samples.withIndex()) {
+                val before=ready.get()
+                instrumentation.runOnMainSync { selected.value=sample }
+                val readyBy=System.currentTimeMillis()+30_000
+                while ((ready.get()==0 || (index>0 && ready.get()<=before)) && System.currentTimeMillis()<readyBy) Thread.sleep(50)
+                assertTrue("Preview must load",ready.get()>0 && (index==0 || ready.get()>before))
+                instrumentation.waitForIdleSync();Thread.sleep(500)
+                val view=active.get()!!
+                for ((position,fraction) in listOf("top" to 0f,"middle" to .5f,"bottom" to 1f)) {
+                    instrumentation.runOnMainSync { view.scrollTo(0,((view.contentHeight*view.scale-view.height).coerceAtLeast(0f)*fraction).toInt()) }
+                    instrumentation.waitForIdleSync();Thread.sleep(350)
+                    val bitmap=instrumentation.uiAutomation.takeScreenshot()
+                    java.io.File(instrumentation.targetContext.getExternalFilesDir(null),"mail-preview-$index-$position.png")
+                        .outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it) }
+                    bitmap.recycle()
+                }
+                instrumentation.sendStatus(0,android.os.Bundle().apply {putString("stream","\nPreview ${index+1}/${samples.size} saved\n")})
+            }
+        }
+    }
+
     @Test fun reportedSparkSurveyFitsAndKeepsReadableColors() = runBlocking {
         org.junit.Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("auditReportedSpark") == "true")
         val path = instrumentation.targetContext.getDatabasePath("bond_mail.db")
@@ -114,47 +199,84 @@ class MailDarkModeTest {
     /** Explicit opt-in local QA. Read cached HTML only; never fetch, mark read or alter accounts. */
     @Test fun auditCachedMailboxWhenExplicitlyRequested() = runBlocking {
         org.junit.Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("auditCachedMail") == "true")
+        val all = InstrumentationRegistry.getArguments().getString("auditAllCachedMail") == "true"
         val path = instrumentation.targetContext.getDatabasePath("bond_mail.db")
         val samples = mutableListOf<Pair<String, String>>()
+        val sampleIds = mutableListOf<String>()
         val domains = mutableSetOf<String>()
         android.database.sqlite.SQLiteDatabase.openDatabase(path.path, null,
             android.database.sqlite.SQLiteDatabase.OPEN_READONLY).use { db ->
-            db.rawQuery("SELECT senderAddress, bodyHtml FROM messages WHERE bodyLoaded = 1 AND LENGTH(bodyHtml) > 40 ORDER BY receivedAt DESC LIMIT 600", null).use { rows ->
-                while (rows.moveToNext() && samples.size < 40) {
+            db.rawQuery("SELECT senderAddress, bodyHtml, id FROM messages WHERE bodyLoaded = 1 AND LENGTH(bodyHtml) > 40 ORDER BY receivedAt DESC" + if (all) "" else " LIMIT 600", null).use { rows ->
+                if (android.os.Build.VERSION.SDK_INT >= 28 && rows is android.database.sqlite.SQLiteCursor) {
+                    rows.window = android.database.CursorWindow("Mail rendering audit", 16L * 1024 * 1024)
+                }
+                while (rows.moveToNext() && (all || samples.size < 40)) {
                     val sender = rows.getString(0)
-                    if (domains.add(sender.substringAfterLast('@'))) samples += sender to rows.getString(1)
+                    if (all || domains.add(sender.substringAfterLast('@'))) {
+                        samples += sender to rows.getString(1)
+                        sampleIds += rows.getString(2)
+                    }
                 }
             }
         }
         assertTrue("Need locally cached mail", samples.isNotEmpty())
         var textRuns = 0
         val failures = mutableListOf<String>()
+        val report = JSONArray()
+        val metrics = instrumentation.targetContext.resources.displayMetrics
+        val phoneWidth = (metrics.widthPixels / metrics.density).toInt()
+        val dayDomains = mutableSetOf<String>()
+        lateinit var auditView: WebView
+        if (all) instrumentation.runOnMainSync {
+            auditView = WebView(instrumentation.targetContext).apply {
+                settings.javaScriptEnabled = true; settings.blockNetworkLoads = true
+                settings.useWideViewPort = true; layout(0, 0, metrics.widthPixels, metrics.heightPixels)
+            }
+        }
+        fun show(document: PreparedMailDocument, block: (WebView) -> Unit) {
+            if (all) { load(auditView, document); block(auditView) } else render(document, block = block)
+        }
+        try {
         for ((index, sample) in samples.withIndex()) {
-            val night = prepare(sample.second, true, sender = sample.first)
-            render(night) { view ->
+            val night = prepare(sample.second, true, sender = sample.first, viewportWidth = if (all) phoneWidth else 360)
+            show(night) { view ->
                 adapt(view)
                 val result = evaluate(view, fullAudit)
                 textRuns += result.getInt(1)
                 if (result.getJSONArray(0).length() > 0) failures += "sample $index: ${result.getJSONArray(0)}"
-                if (sample.first.substringAfterLast('@').endsWith("okx.com")) {
+                if (all) {
+                    val layout = evaluate(view, layoutAudit)
+                    report.put(org.json.JSONObject().put("index", index).put("id", sampleIds[index])
+                        .put("domain", sample.first.substringAfterLast('@')).put("layout", night.layout.name)
+                        .put("contrast", result).put("geometry", layout))
+                    if (index % 25 == 0 || index == samples.lastIndex) {
+                        java.io.File(instrumentation.targetContext.getExternalFilesDir(null), "mail-rendering-audit.json").writeText(report.toString())
+                        instrumentation.sendStatus(0, android.os.Bundle().apply {
+                            putString("stream", "\nMail audit: ${index + 1}/${samples.size}, contrast issues=${failures.size}\n")
+                        })
+                    }
+                }
+                if (!all && sample.first.substringAfterLast('@').endsWith("okx.com")) {
                     assertEquals("OKX solid footer must not turn text into dark strips", 0,
                         evaluate(view, "return [document.querySelectorAll('.footer-container [data-bondmail-dark-text]').length];").getInt(0))
                     val footer = evaluate(view, "const e=document.querySelector('.footer-container');return [e?getComputedStyle(e).backgroundImage:'none'];")
                     assertEquals("OKX footer must use the night panel color", "none", footer.getString(0))
                 }
-                if (sample.first.substringAfterLast('@').endsWith("cathaypacific.com") &&
+                if (!all && sample.first.substringAfterLast('@').endsWith("cathaypacific.com") &&
                     hasCathayPhoneLayout(org.jsoup.Jsoup.parse(sample.second))) {
                     assertEquals(MailDocumentLayout.FLUID, night.layout)
                     assertTrue("Actual Cathay mobile content must fit", evaluate(view,
                         "const b=document.getElementById('bondmail-message-body');return [b.scrollWidth-b.clientWidth];").getDouble(0) <= 1)
                 }
             }
-            render(prepare(sample.second, false, sender = sample.first)) { view ->
+            if (!all || dayDomains.add(sample.first.substringAfterLast('@'))) show(prepare(sample.second, false, sender = sample.first,
+                viewportWidth = if (all) phoneWidth else 360)) { view ->
                 val original = evaluate(view, "return [document.documentElement.outerHTML];").toString()
                 adapt(view)
                 assertEquals("Day palette sample $index", original, evaluate(view, "return [document.documentElement.outerHTML];").toString())
             }
         }
+        } finally { if (all) instrumentation.runOnMainSync { auditView.destroy() } }
         android.util.Log.i("MailDarkAudit", "samples=${samples.size}, textRuns=$textRuns, failures=${failures.size}")
         assertTrue(failures.joinToString("\n"), failures.isEmpty())
     }
@@ -182,6 +304,19 @@ class MailDarkModeTest {
                 assertEquals("Verified solid image must not remain as a bright background", "none", footer.getString(0))
                 assertEquals("rgb(19, 19, 21)", footer.getString(1))
                 assertEquals("Footer copy must have one continuous background", 0, footer.getInt(2))
+                val fallback = evaluate(view, "const s=getComputedStyle(document.getElementById('expired-background'));return [s.backgroundColor,s.backgroundImage];")
+                assertEquals("Unavailable artwork must not preserve a white paper fallback", "rgb(18, 18, 20)", fallback.getString(0))
+                assertTrue("Authored background artwork remains available", fallback.getString(1).contains("url("))
+                val flat = evaluate(view, """
+                    return [['flat-gradient','clipped-gradient'].map(id=>{
+                      const e=document.getElementById(id),s=getComputedStyle(e);
+                      return [s.backgroundImage,e.querySelectorAll('[data-bondmail-dark-text]').length,s.webkitTextFillColor];
+                    })];
+                """.trimIndent()).getJSONArray(0)
+                for (i in 0 until flat.length()) {
+                    assertEquals("Solid gradient fills must adapt like solid colors", "none", flat.getJSONArray(i).getString(0))
+                    assertEquals("Solid gradient copy needs no opaque text strips", 0, flat.getJSONArray(i).getInt(1))
+                }
                 val media = evaluate(view, """
                     return [['padded-image','black-logo','white-logo','opaque-image','qr'].map(id=>{
                       const e=document.getElementById(id),s=getComputedStyle(e);
@@ -200,6 +335,10 @@ class MailDarkModeTest {
                 assertEquals("Image padding and object-fit geometry must survive",
                     JSONArray(before.getString(0)).getJSONArray(2).getDouble(4),
                     media.getJSONArray(0).getDouble(2), .1)
+                val paper = evaluate(view, "const e=document.getElementById('paper-diagram'),s=getComputedStyle(e);return [e.dataset.bondmailNightPaper,s.filter,s.mixBlendMode];")
+                assertEquals("true", paper.getString(0))
+                assertTrue("White paper uses the neutral-ink filter", paper.getString(1).contains("bondmail-night-paper"))
+                assertEquals("screen", paper.getString(2))
                 assertTrue("Sender span selectors cannot hide the artwork caption", evaluate(view,
                     "return [document.querySelector('#artwork [data-bondmail-dark-text]').getBoundingClientRect().width];").getDouble(0) > 0)
                 assertEquals("Script/handler must remain blocked", "undefined", result.getString(2))
@@ -275,7 +414,7 @@ class MailDarkModeTest {
         return JSONArray(result.get())
     }
     private suspend fun prepare(html: String, night: Boolean, mode: MailDisplayMode = MailDisplayMode.AUTO,
-        sender: String = "test@example.com") = MailWebViewCache.preparedDocument(
+        sender: String = "test@example.com", viewportWidth: Int = 360) = MailWebViewCache.preparedDocument(
         key = "dark-test-${System.nanoTime()}", html = html,
         header = MailWebHeader(displayMode = mode, subject = "Contrast fixture", senderName = "Test", senderAddress = sender,
             recipient = "reader@example.invalid", dateLabel = "Today", avatarText = "T"),
@@ -283,7 +422,7 @@ class MailDarkModeTest {
         linkCss = "#0b57d0", mutedCss = "#666666", headerSurfaceCss = if (night) "#1c1c1e" else "#ffffff",
         avatarBackgroundCss = "#dde7ff", avatarForegroundCss = "#123456", darkMode = night,
         topContentInsetCssPx = 64, subjectBlockHeightCssPx = 84, subjectFontSizeSp = 24f,
-        subjectLineHeightSp = 30f, senderBlockHeightCssPx = 112, viewportWidthCssPx = 360, fontScale = 1f,
+        subjectLineHeightSp = 30f, senderBlockHeightCssPx = 112, viewportWidthCssPx = viewportWidth, fontScale = 1f,
     )
 
     private val snapshot = """
@@ -335,6 +474,9 @@ class MailDarkModeTest {
         <div style='background:rgba(255,255,255,.7)'><span data-check style='color:rgba(0,0,0,.2)'>Alpha colors</span></div>
         <a data-check style='background:#7132f5;color:white' href='https://example.invalid'>Call to action</a>
         <div style='background-image:linear-gradient(white,black)'><p id='artwork' data-check style='color:white'>Text over artwork</p></div>
+        <div id='expired-background' style='background:white url(data:image/png;base64,invalid)'><p data-check style='color:black'>Expired background image fallback</p></div>
+        <div id='flat-gradient' style='background:white;background-image:linear-gradient(white,white)'><p data-check style='color:black'>Solid paper gradient must become a continuous dark panel</p></div>
+        <p id='clipped-gradient' data-check style='color:transparent;-webkit-text-fill-color:transparent;background-image:linear-gradient(black,black);background-clip:text;-webkit-background-clip:text'>Visible text drawn through a solid gradient</p>
         <div id='okx-footer' style='background-color:#fafafa;background-image:url("https://static.coinall.ltd/cdn/assets/imgs/245/490940FE70FB2B95.png")'>
           <p data-check style='color:#000'>Footer help and legal copy</p>
           <a data-check style='color:#000' href='https://example.invalid'>Customer support</a>
@@ -348,12 +490,35 @@ class MailDarkModeTest {
         <div style='background:#000'><a href='https://example.invalid'><strong data-check style='color:#000;-webkit-text-fill-color:#000'>Nested black link</strong></a></div>
         <img id='padded-image' width='100' height='60' style='box-sizing:content-box;padding:10px;background:#fff!important;object-fit:contain' src='${transparentArtwork(android.graphics.Color.BLACK)}'>
         <img id='opaque-image' width='50' height='50' src='${transparentArtwork(android.graphics.Color.BLACK, opaque = true)}'>
+        <img id='paper-diagram' width='80' height='80' src='${transparentArtwork(android.graphics.Color.rgb(0, 200, 150), opaque = true)}'>
         <img id='qr' width='96' height='96' src='cid:test-qr' onerror='window.senderRan=true'>
         <svg width='30' height='30'><path id='vector' fill='#111111' d='M0 0h30v30H0z'/></svg>
         <div style='background:#111'><img id='white-logo' src='${transparentArtwork(android.graphics.Color.WHITE)}' width='30' height='30'></div>
         <div style='background:white'><img id='black-logo' src='${transparentArtwork(android.graphics.Color.BLACK)}' width='30' height='30'></div>
         <div style='color:green'><svg width='30' height='30'><path id='current-color' fill='currentColor' d='M0 0h30v30H0z'/></svg></div>
         </body></html>
+    """.trimIndent()
+
+    private val layoutAudit = """
+        const root=document.getElementById('bondmail-message-body'),narrow=[],bright=[],tiny=[],overflow=[];
+        const name=e=>e.tagName+(e.id?'#'+e.id:'')+(e.className&&typeof e.className==='string'?'.'+e.className.trim().split(/\s+/).slice(0,2).join('.'):'');
+        for(const e of root.querySelectorAll('*')) {
+          const s=getComputedStyle(e),r=e.getBoundingClientRect(),font=parseFloat(s.fontSize);
+          if(!r.width||!r.height||s.display==='none'||s.visibility!=='visible'||Number(s.opacity)===0)continue;
+          if(r.right>root.getBoundingClientRect().right+2 && overflow.length<32)
+            overflow.push([name(e),Math.round(r.width),s.width,s.minWidth,s.whiteSpace,s.overflowWrap,e.getAttribute('width'),s.padding]);
+          if(e.closest('svg,style,script,img,picture'))continue;
+          const own=[...e.childNodes].filter(n=>n.nodeType===3).map(n=>n.textContent).join('').trim();
+          const width=e.clientWidth-parseFloat(s.paddingLeft)-parseFloat(s.paddingRight);
+          const p=e.parentElement,ps=getComputedStyle(p),parent=p.clientWidth-parseFloat(ps.paddingLeft)-parseFloat(ps.paddingRight);
+          if(['P','DIV','SECTION'].includes(e.tagName)&&own.length>25&&width<90&&parent>180&&r.height>font*5.5)
+            narrow.push([name(e),Math.round(width),Math.round(parent),Math.round(r.height),font]);
+          const c=s.backgroundColor.match(/[\d.]+/g).map(Number);
+          if(c.length===3||c[3]>.95)if(Math.min(...c.slice(0,3))>180&&r.width>root.clientWidth*.6&&r.height>60)
+            bright.push([name(e),Math.round(r.width),Math.round(r.height),s.backgroundColor,s.backgroundImage!=='none']);
+          if(own.length>35&&font>0&&font<10)tiny.push([name(e),font]);
+        }
+        return [root.clientWidth,root.scrollWidth,narrow,bright,root.querySelectorAll('[data-bondmail-dark-text]').length,tiny,overflow];
     """.trimIndent()
 
     private val fullAudit = """

@@ -38,7 +38,8 @@ class ProductivityContractTest {
         try {
             helper.writableDatabase
             helper.close()
-            migrated = Room.databaseBuilder(context, MailDatabase::class.java, name).addMigrations(PRODUCTIVITY_MIGRATION).build()
+            migrated = Room.databaseBuilder(context, MailDatabase::class.java, name)
+                .addMigrations(PRODUCTIVITY_MIGRATION, HTML_OUTBOX_MIGRATION, MESSAGE_BODY_CACHE_MIGRATION, MESSAGE_BODY_CACHE_POLICY_MIGRATION).build()
             val draft = migrated.outboxDao().byId("draft")!!
             assertEquals("keep me", draft.bodyText)
             assertEquals("DRAFT", draft.state)

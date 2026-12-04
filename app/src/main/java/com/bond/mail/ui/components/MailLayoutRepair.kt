@@ -102,6 +102,36 @@ internal val MAIL_LAYOUT_REPAIR_SCRIPT = """
             wrap.before(label);
           }
         }
+        // Percentage-sized newsletter images can contribute their original 480/600px
+        // min-content width to an auto-layout table, even with max-width:100%. Only
+        // repair tables that actually overflow the phone; fixed canvases and scrollable
+        // data tables retain their intentional geometry.
+        if(root.dataset.bondmailDisplayMode!=='ORIGINAL' && !document.getElementById('bondmail-desktop-canvas')) {
+          const rootStyle=getComputedStyle(root);
+          const available=root.getBoundingClientRect().width*(1-
+            (parseFloat(rootStyle.paddingLeft)+parseFloat(rootStyle.paddingRight))/root.clientWidth);
+          for(const table of root.querySelectorAll('table')) {
+            const parent=table.parentElement;
+            const parentStyle=getComputedStyle(parent);
+            const parentWidth=parent.getBoundingClientRect().width*(1-
+              (parseFloat(parentStyle.paddingLeft)+parseFloat(parentStyle.paddingRight))/Math.max(1,parent.clientWidth));
+            const limit=Math.min(available,parentWidth);
+            if(table.closest('bondmail-table-scroll') ||
+               table.getBoundingClientRect().width<=limit+1) continue;
+            set(table,'width','100%');set(table,'max-width','100%');set(table,'min-width','0');
+            set(table,'table-layout','fixed');
+            for(const row of table.rows) {
+              const cells=[...row.cells];
+              const fixed=cells.map(cell=>Number(cell.getAttribute('width'))||0);
+              const total=fixed.reduce((sum,width)=>sum+width,0);
+              if(cells.length===1 && cells[0].getBoundingClientRect().width>limit+1) {
+                set(cells[0],'width','100%');set(cells[0],'min-width','0');
+              } else if(cells.length>1 && fixed.every(width=>width>0) && total>limit) {
+                cells.forEach((cell,index)=>{set(cell,'width',(fixed[index]/total*100)+'%');set(cell,'min-width','0')});
+              }
+            }
+          }
+        }
       };
       repair();
       if(!root.dataset.bondmailFlowWatcher) {

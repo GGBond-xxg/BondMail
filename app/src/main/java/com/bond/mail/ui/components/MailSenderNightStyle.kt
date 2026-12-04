@@ -3,7 +3,7 @@ package com.bond.mail.ui.components
 import org.jsoup.nodes.Document
 import java.net.URI
 
-/** Verified OKX assets are opaque, single-color tiles (#f4f4f4 and #fafafa), not artwork.
+/** Verified OKX/ZA assets are opaque single-color tiles, not artwork.
  * Keep their authored background-color so the normal night palette can adapt the whole panel.
  */
 internal fun removeVerifiedSolidBackgroundImages(document: Document) {
@@ -11,12 +11,18 @@ internal fun removeVerifiedSolidBackgroundImages(document: Document) {
         "/cdn/assets/imgs/2411/48BF7422C81F88F4.png",
         "/cdn/assets/imgs/245/490940FE70FB2B95.png",
     )
+    fun isSolidTile(value: String): Boolean {
+        val uri = runCatching { URI(value) }.getOrNull() ?: return false
+        return (uri.host.equals("static.coinall.ltd", ignoreCase = true) && uri.path in tiles) ||
+            (uri.host.equals("cdn.zaticdn.com", ignoreCase = true) &&
+                uri.path == "/zati/zati-amp-materialcenter-service/zaml/Zaintl_PRD/zaml/180/afcf706f-2a0c-4bc1-9d77-c31fdf24d9f3/white-bg.jpg")
+    }
+    document.select("[background]").filter { isSolidTile(it.attr("background")) }.forEach { it.removeAttr("background") }
     val url = Regex("""(?i)url\(\s*(['"]?)([^)'"\s]+)\1\s*\)""")
     document.select("[style]").forEach { element ->
         val original = element.attr("style")
         val style = url.replace(original) { match ->
-            val uri = runCatching { URI(match.groupValues[2]) }.getOrNull()
-            if (uri?.host.equals("static.coinall.ltd", ignoreCase = true) && uri?.path in tiles) "none"
+            if (isSolidTile(match.groupValues[2])) "none"
             else match.value
         }
         if (style != original) element.attr("style", style)
@@ -44,6 +50,36 @@ internal fun markSparkNightArtwork(document: Document) {
             uri.path == "/images/2022.10.12_spark.announcement/bd8fbf2162c74d9b88ea2184c1dbb3d9.png") {
             image.attr("data-bondmail-night-artwork", "brand-invert")
         }
+    }
+}
+
+/** Verified Samsung masthead/navigation PNGs contain only dark lettering on white paper. */
+internal fun markSamsungNightArtwork(document: Document) {
+    val paper = setOf("EE2903B9F9F9F42D2399B3C59DF432A0", "458793103B88D29E79AD0E80781F0388",
+        "2C1FEFEC6B62BA396F435B574181526D", "AA55072E02BFB6DC26B8A9C7930E3766",
+        "BCCD72F2AB282D984F1AD206FF92FC86", "B548E5F239E3ACE16D119758F6CB3D8C",
+        "C04F96D568B72A781C667CD961314D2E", "9A0ACECA1249092EC738C72D12D94C44")
+        .map { "/res/img/$it.png" }.toSet()
+    document.select("img[src]").forEach { image ->
+        val uri = runCatching { URI(image.attr("src")) }.getOrNull() ?: return@forEach
+        if (uri.host == "res10.info.samsungusa.com" && uri.path in paper)
+            image.attr("data-bondmail-night-artwork", "paper")
+    }
+}
+
+/** Verified ZA header has dark lettering on white; its companion PNG is an empty white spacer. */
+internal fun markZaNightArtwork(document: Document) {
+    document.select("img[src]").forEach { image ->
+        val uri = runCatching { URI(image.attr("src")) }.getOrNull() ?: return@forEach
+        if (uri.host != "cdn.zaticdn.com") return@forEach
+        val style = when (uri.path) {
+            "/zati/zati-amp-materialcenter-service/zaml/Zaintl_PRD/zaml/61/0cdfd72f-8461-4586-8496-4470959627d3/邮件Header-简体@3x.png" -> "paper"
+            "/zati/zati-amp-materialcenter-service/zaml/Zaintl_PRD/zaml/180/d45a38ed-08ef-49be-ba30-3f4c2e471765/footer-zabank-desc-zh.png" -> "paper"
+            "/zaip/aim/prd/2026-12-03/2cfa58824d3f46c3ab9f967248ea109d.png" -> "paper-cutout"
+            "/zati/zati-amp-materialcenter-service/zaml/Zaintl_PRD/zaml/180/8965e0ac-df01-451d-8cc8-38f4dbb0427d/header-placeholder-white-bg.png" -> "spacer"
+            else -> null
+        }
+        if (style != null) image.attr("data-bondmail-night-artwork", style)
     }
 }
 

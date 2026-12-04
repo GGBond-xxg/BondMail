@@ -658,5 +658,14 @@
   "account_authorization": "更新授權資訊",
   "account_authorization_optional": "選填，僅在密碼或授權失效時更改。",
   "widget_edit_target": "正在編輯",
-  "widget_new": "新增小元件"
+  "widget_new": "新增小元件",
+  "storage_cache": "儲存與快取",
+  "storage_cache_summary": "查看與清理快取",
+  "body_cache_limit": "內文快取",
+  "body_cache_limit_summary": "%s 封 · 最近優先",
+  "body_cache_limit_note": "超額自動淘汰舊內文，保留清單和草稿。",
+  "body_cache_limit_count": "數量（封）",
+  "body_cache_limit_default": "預設 100 封，所有帳號共用。",
+  "body_cache_limit_range": "請輸入 1–10000 之間的整數",
+  "body_cache_limit_failed": "無法儲存，請重試"
 }

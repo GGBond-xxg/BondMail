@@ -155,7 +155,14 @@ fun SettingsScreen(
     val settings by viewModel.settings.collectAsState()
     val context = LocalContext.current
     var toolsOpen by remember { mutableStateOf(false) }
-    if (toolsOpen) com.bond.mail.ui.components.MailToolsDialog { toolsOpen = false }
+    var toolsTab by remember { mutableStateOf("tools_sync") }
+    if (toolsOpen) com.bond.mail.ui.components.MailToolsDialog(initialTab = toolsTab) { toolsOpen = false }
+    val bodyCacheLimit by viewModel.bodyCacheLimit.collectAsState()
+    var bodyCacheLimitOpen by remember { mutableStateOf(false) }
+    BondDialogHost(bodyCacheLimitOpen) {
+        com.bond.mail.ui.components.BodyCacheLimitDialog(bodyCacheLimit,
+            onSave = viewModel::saveBodyCacheLimit, onDismiss = { bodyCacheLimitOpen = false })
+    }
     var translationSettingsOpen by remember { mutableStateOf(false) }
     BondDialogHost(translationSettingsOpen) {
         com.bond.mail.ui.components.TranslationSettingsDialog { translationSettingsOpen = false }
@@ -389,7 +396,7 @@ fun SettingsScreen(
                                 icon = Icons.Outlined.Build,
                                 title = tr("mail_tools"),
                                 subtitle = tr("mail_tools_summary"),
-                                onClick = { toolsOpen = true },
+                                onClick = { toolsTab = "tools_sync"; toolsOpen = true },
                             )
                         }
 
@@ -491,11 +498,33 @@ fun SettingsScreen(
 
             item {
                 StaggeredSettingsItem(entranceState, index = 11) {
-                    SectionTitle(tr("about"))
+                    SectionTitle(tr("storage_cache"))
                 }
             }
             item {
                 StaggeredSettingsItem(entranceState, index = 12) {
+                    SettingsGroup {
+                        item {
+                            SettingsActionRow(icon = Icons.Default.Folder,
+                                title = tr("body_cache_limit"),
+                                subtitle = tr("body_cache_limit_summary", bodyCacheLimit),
+                                onClick = { bodyCacheLimitOpen = true })
+                        }
+                        item {
+                            SettingsActionRow(icon = Icons.Outlined.Build,
+                                title = tr("tools_storage"), subtitle = tr("storage_cache_summary"),
+                                onClick = { toolsTab = "tools_storage"; toolsOpen = true })
+                        }
+                    }
+                }
+            }
+            item {
+                StaggeredSettingsItem(entranceState, index = 13) {
+                    SectionTitle(tr("about"))
+                }
+            }
+            item {
+                StaggeredSettingsItem(entranceState, index = 14) {
                     SettingsGroup {
                         item {
                             SettingsActionRow(

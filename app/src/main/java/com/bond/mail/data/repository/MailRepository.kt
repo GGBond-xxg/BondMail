@@ -188,6 +188,7 @@ class MailRepository(
      * empty mailbox and then replaces it with cached rows.
      */
     suspend fun preloadStartupSnapshot() {
+        database.messageDao().enforceBodyCacheLimit()
         database.accountDao().truncateDisplayNames(ACCOUNT_DISPLAY_NAME_MAX_LENGTH)
         val snapshot = database.withTransaction {
             Triple(
@@ -949,6 +950,7 @@ class MailRepository(
                     val hasDisplayableBody = !local.bodyHtml.isNullOrBlank() || local.bodyText.isNotBlank()
                     val parserIsCurrent = local.bodyParserVersion >= MimeParser.CURRENT_VERSION
                     if (local.bodyLoaded && hasDisplayableBody && parserIsCurrent) {
+                        if (priority) database.messageDao().touchBodyCache(messageId, System.currentTimeMillis())
                         MailLog.d(MailLog.APP, "body cache hit uid=${local.remoteUid} accountId=${local.accountId}")
                         return@bodyLock local
                     }
@@ -991,6 +993,7 @@ class MailRepository(
                                 remoteImageAllowed = latest.remoteImageAllowed,
                             )
                             database.messageDao().upsert(merged)
+                            if (priority) database.messageDao().touchBodyCache(messageId, System.currentTimeMillis())
                             merged
                         }
                     } finally {

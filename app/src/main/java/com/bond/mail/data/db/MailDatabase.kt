@@ -8,11 +8,13 @@ import androidx.room.RoomDatabase
         AccountEntity::class,
         FolderEntity::class,
         MessageEntity::class,
+        MessageBodyCacheAccess::class,
+        MessageBodyCachePolicy::class,
         OutboxEntity::class,
         NotificationStateEntity::class,
         SavedContactEntity::class,
     ],
-    version = 13,
+    version = 15,
     exportSchema = false,
 )
 abstract class MailDatabase : RoomDatabase() {

@@ -101,7 +101,53 @@ interface MessageDao {
     suspend fun bodyBytes(): Long
 
     @Query("UPDATE messages SET bodyText = '', bodyHtml = NULL, bodyLoaded = 0, bodyParserVersion = 0, htmlContentHash = NULL WHERE deliveryState = 'REMOTE' AND folderType != 'DRAFTS'")
-    suspend fun clearBodyCache()
+    suspend fun clearBodyCacheRows()
+
+    @Transaction
+    suspend fun clearBodyCache() {
+        clearBodyCacheRows()
+        pruneBodyCacheAccess()
+    }
+
+    @Query(SEED_BODY_CACHE_SQL)
+    suspend fun seedBodyCacheAccess()
+
+    @Query(EVICT_BODY_CACHE_SQL)
+    suspend fun evictBodyCache()
+
+    @Query(PRUNE_BODY_CACHE_ACCESS_SQL)
+    suspend fun pruneBodyCacheAccess()
+
+    @Transaction
+    suspend fun enforceBodyCacheLimit() {
+        seedBodyCacheAccess()
+        evictBodyCache()
+        pruneBodyCacheAccess()
+    }
+
+    @Query("""INSERT OR IGNORE INTO message_body_cache_access(messageId, lastAccessedAt)
+        SELECT id, :now FROM messages WHERE id IN (:ids)
+        AND deliveryState = 'REMOTE' AND folderType != 'DRAFTS' AND bodyLoaded = 1""")
+    suspend fun recordBodyCacheWrites(ids: List<String>, now: Long)
+
+    @Query("UPDATE message_body_cache_access SET lastAccessedAt = :now WHERE messageId = :id")
+    suspend fun touchBodyCache(id: String, now: Long)
+
+    @Query("SELECT " + BODY_CACHE_LIMIT_EXPRESSION)
+    fun observeBodyCacheLimit(): Flow<Int>
+
+    @Query("SELECT " + BODY_CACHE_LIMIT_EXPRESSION)
+    suspend fun bodyCacheLimit(): Int
+
+    @Query("INSERT OR REPLACE INTO message_body_cache_policy(id, maxBodies) VALUES (1, :limit)")
+    suspend fun writeBodyCacheLimit(limit: Int)
+
+    @Transaction
+    suspend fun setBodyCacheLimit(limit: Int) {
+        require(limit in 1..MAX_MESSAGE_BODY_CACHE_LIMIT)
+        writeBodyCacheLimit(limit)
+        enforceBodyCacheLimit()
+    }
 
     @Query("""
         SELECT id, accountId, folderType, senderName, senderAddress, recipients, subject, preview, receivedAt, unread, starred, deliveryState, NULL AS localTaskId
@@ -184,7 +230,7 @@ interface MessageDao {
     @Transaction
     suspend fun byId(id: String): MessageEntity? = metadataById(id)?.let { hydrate(it) }
 
-    @Query("SELECT substr(CAST(CASE :field WHEN 'text' THEN bodyText WHEN 'html' THEN bodyHtml WHEN 'attachments' THEN attachmentsJson END AS BLOB), :offset, :size) FROM messages WHERE id = :id")
+    @Query("SELECT CASE WHEN :field = 'html' AND bodyHtml IS NULL THEN NULL ELSE COALESCE(substr(CAST(CASE :field WHEN 'text' THEN bodyText WHEN 'html' THEN bodyHtml WHEN 'attachments' THEN attachmentsJson END AS BLOB), :offset, :size), X'') END FROM messages WHERE id = :id")
     suspend fun largeFieldChunk(id: String, field: String, offset: Long, size: Int): ByteArray?
 
     private suspend fun readLargeField(id: String, field: String): String? {
@@ -232,10 +278,28 @@ interface MessageDao {
     suspend fun maxRemoteUid(accountId: String, folderType: String): Long?
 
     @Upsert
-    suspend fun upsertAll(messages: List<MessageEntity>)
+    suspend fun writeMessages(messages: List<MessageEntity>)
 
     @Upsert
-    suspend fun upsert(message: MessageEntity)
+    suspend fun writeMessage(message: MessageEntity)
+
+    @Transaction
+    suspend fun upsertAll(messages: List<MessageEntity>) {
+        if (messages.isEmpty()) return
+        writeMessages(messages)
+        val now = System.currentTimeMillis()
+        messages.chunked(500).forEach { recordBodyCacheWrites(it.map(MessageEntity::id), now) }
+        evictBodyCache()
+        pruneBodyCacheAccess()
+    }
+
+    @Transaction
+    suspend fun upsert(message: MessageEntity) {
+        writeMessage(message)
+        recordBodyCacheWrites(listOf(message.id), System.currentTimeMillis())
+        evictBodyCache()
+        pruneBodyCacheAccess()
+    }
 
     @Query("UPDATE messages SET unread = :unread WHERE id = :id")
     suspend fun setUnread(id: String, unread: Boolean)
