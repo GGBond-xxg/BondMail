@@ -3,6 +3,50 @@ package com.bond.mail.ui.components
 import org.jsoup.nodes.Document
 import java.net.URI
 
+/** Verified OKX assets are opaque, single-color tiles (#f4f4f4 and #fafafa), not artwork.
+ * Keep their authored background-color so the normal night palette can adapt the whole panel.
+ */
+internal fun removeVerifiedSolidBackgroundImages(document: Document) {
+    val tiles = setOf(
+        "/cdn/assets/imgs/2411/48BF7422C81F88F4.png",
+        "/cdn/assets/imgs/245/490940FE70FB2B95.png",
+    )
+    val url = Regex("""(?i)url\(\s*(['"]?)([^)'"\s]+)\1\s*\)""")
+    document.select("[style]").forEach { element ->
+        val original = element.attr("style")
+        val style = url.replace(original) { match ->
+            val uri = runCatching { URI(match.groupValues[2]) }.getOrNull()
+            if (uri?.host.equals("static.coinall.ltd", ignoreCase = true) && uri?.path in tiles) "none"
+            else match.value
+        }
+        if (style != original) element.attr("style", style)
+    }
+}
+
+/** These six verified footer assets contain only black ink and transparency, no brand colors. */
+internal fun markOkxNightArtwork(document: Document) {
+    val icons = setOf("FC95E4839EE41214", "F153BF4668FAB7FE", "53CA7F919E1EFD5B",
+        "A9D82DDDAD096345", "EF67DEF8C9EF91CE", "ABE7CA11B16F3380")
+        .map { "/cdn/assets/imgs/249/$it.png" }.toSet()
+    document.select("img[src]").forEach { image ->
+        val uri = runCatching { URI(image.attr("src")) }.getOrNull() ?: return@forEach
+        if (uri.host.equals("static.coinall.ltd", ignoreCase = true) && uri.path in icons) {
+            image.attr("data-bondmail-night-artwork", "monochrome")
+        }
+    }
+}
+
+/** Verified transparent Spark wordmark: black lettering beside the blue paper plane. */
+internal fun markSparkNightArtwork(document: Document) {
+    document.select("img[src]").forEach { image ->
+        val uri = runCatching { URI(image.attr("src")) }.getOrNull() ?: return@forEach
+        if (uri.host == "cdn-mailguru.readdle.com" &&
+            uri.path == "/images/2022.10.12_spark.announcement/bd8fbf2162c74d9b88ea2184c1dbb3d9.png") {
+            image.attr("data-bondmail-night-artwork", "brand-invert")
+        }
+    }
+}
+
 /** Require the actual wrapper, stacking and phone-width rules, not just a viewport declaration. */
 internal fun hasCathayPhoneLayout(document: Document): Boolean {
     if (document.select("table.deviceWidth").isEmpty()) return false

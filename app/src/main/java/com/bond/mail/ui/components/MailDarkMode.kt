@@ -36,8 +36,17 @@ internal val MAIL_DARK_MODE_SCRIPT = """
         const x=luminance(over(a,b)),y=luminance(b);
         return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);
       };
-      const darken = c => {
+      const darken = (c,control=false) => {
         if (luminance(c)<=.12) return c;
+        if(control && Math.max(...c.slice(0,3))-Math.min(...c.slice(0,3))>=24) {
+          // Filled actions keep a recognizable brand color with room for readable white copy.
+          let low=0,high=1;
+          for(let step=0;step<12;step++) {
+            const mid=(low+high)/2;
+            if(luminance(c.slice(0,3).map(v=>v*mid))>.07) high=mid; else low=mid;
+          }
+          return c.slice(0,3).map(v=>v*low).concat(c[3]);
+        }
         // White paper becomes near-black; subtly tinted panels retain their separation.
         if(Math.max(...c.slice(0,3))-Math.min(...c.slice(0,3))<24) {
           const value=18+(1-luminance(c))*20;
@@ -49,9 +58,8 @@ internal val MAIL_DARK_MODE_SCRIPT = """
       const readable = (fg,bg,link) => {
         const branded=fg && Math.max(...fg.slice(0,3))-Math.min(...fg.slice(0,3))>=24;
         let color=link && !branded?[138,180,248,1]:(fg || [232,234,237,1]);
-        // Small newsletter copy is often scaled down; give neutral body text extra headroom.
-        const neutral=Math.max(...color.slice(0,3))-Math.min(...color.slice(0,3))<24;
-        const target=neutral && !link?7:4.5;
+        // Small newsletter copy is often scaled down; give body text extra headroom.
+        const target=!link?7:4.5;
         if (contrast(color,bg)>=target) return color;
         // Blend towards the better endpoint; keep as much original hue as contrast allows.
         const white=[245,245,247,1], black=[16,16,18,1];
@@ -75,7 +83,8 @@ internal val MAIL_DARK_MODE_SCRIPT = """
         !['STYLE','LINK','META'].includes(el.tagName)).map(el=>{
           const s=getComputedStyle(el);
           return {el,bg:parse(s.backgroundColor),fg:parse(s.webkitTextFillColor)||parse(s.color),
-            image:s.backgroundImage,display:s.display,visibility:s.visibility,opacity:Number(s.opacity),
+            image:s.backgroundImage,borders:['top','right','bottom','left'].map(side=>parse(s.getPropertyValue('border-'+side+'-color'))),
+            display:s.display,visibility:s.visibility,opacity:Number(s.opacity),
             clipped:s.maxHeight==='0px' && s.overflowY==='hidden'};
         });
       const state=new Map();
@@ -84,15 +93,24 @@ internal val MAIL_DARK_MODE_SCRIPT = """
         const parent=state.get(el.parentElement)||{bg:canvas,hidden:false,image:false};
         const hidden=parent.hidden || item.display==='none' || item.visibility!=='visible' ||
           item.opacity===0 || item.clipped;
-        let bg=el===root?canvas:darken(item.bg||[0,0,0,0]);
+        const linkSurface=!!el.closest('a') && ((item.bg && item.bg[3]>0) || parent.linkSurface);
+        let bg=el===root?canvas:darken(item.bg||[0,0,0,0],linkSurface);
         const hasImage=item.image && item.image!=='none';
         // Background artwork stays intact. Text over it gets its own small opaque backing below.
         if(hasImage && item.bg) bg=item.bg;
         const effective=over(bg,parent.bg);
         const onImage=hasImage || (parent.image && bg[3]<1);
-        state.set(el,{bg:effective,hidden,image:onImage});
+        state.set(el,{bg:effective,hidden,image:onImage,linkSurface});
         if(hidden) continue;
         set(el,'background-color',css(bg));
+        // Mail buttons often use a thick border matching their fill as their padding.
+        // Keep that continuous surface when adapting its color; retain contrasting outlines.
+        if(!hasImage && item.bg && item.bg[3]>0) {
+          item.borders.forEach((border,index)=>{
+            if(border && border.every((value,channel)=>Math.abs(value-item.bg[channel])<1))
+              set(el,'border-'+['top','right','bottom','left'][index]+'-color',css(bg));
+          });
+        }
         set(el,'color-scheme','only light'); // Prevent a second WebView/OEM color transformation.
         if(item.opacity>0 && item.opacity<1) set(el,'opacity','1');
         // Sender blend/filter effects can undo an otherwise correct contrast pair.
@@ -106,7 +124,7 @@ internal val MAIL_DARK_MODE_SCRIPT = """
           continue;
         }
         const textBg=onImage?canvas:effective;
-        const color=css(readable(fg,textBg,!!el.closest('a')));
+        const color=css(readable(fg,textBg,!!el.closest('a') && !linkSurface));
         set(el,'color',color);
         set(el,'-webkit-text-fill-color',color);
         set(el,'text-shadow','none');
@@ -127,20 +145,56 @@ internal val MAIL_DARK_MODE_SCRIPT = """
           }
         }
       }
-      // Preserve each image's original backing: white wordmarks need their dark plate, while
-      // dark transparent logos and QR modules need a light one. Keep SVG currentColor too.
+      // Do not paint an inherited paper color into the entire media box: padding and
+      // object-fit letterboxing would expose a bright rectangle in an otherwise dark mail.
+      // Inspect only decoded, readable pixels; never fetch media or bypass CORS. Transparent
+      // monochrome artwork can be inverted safely, while opaque photo/QR pixels stay intact.
+      // Cross-origin/vector media get a small alpha-contour shadow instead of a rectangle.
       mediaStyles.forEach(({el,bg,color})=>{
         const artwork=el.dataset.bondmailNightArtwork;
         if(artwork) {
           set(el,'background-color','transparent');
-          set(el,'filter',artwork==='monochrome'?'invert(1)':'brightness(1.65)');
+          set(el,'filter',artwork==='brand-invert'?'invert(1) hue-rotate(180deg)':
+            artwork==='monochrome'?'invert(1)':'brightness(1.65)');
           set(el,'mix-blend-mode','normal');
           return;
         }
-        set(el,'background-color',css(bg));
+        set(el,'background-color','transparent');
         set(el,'color',color);
         set(el,'-webkit-text-fill-color',color);
-        set(el,'filter','none');
+        const contour='drop-shadow(0 0 1px '+css(bg)+')';
+        const protectArtwork=()=>{
+          let filter=contour;
+          if(el.tagName==='IMG' && el.complete && el.naturalWidth) {
+            try {
+              const sample=document.createElement('canvas');sample.width=48;sample.height=48;
+              const context=sample.getContext('2d',{willReadFrequently:true});
+              context.drawImage(el,0,0,48,48);
+              const pixels=context.getImageData(0,0,48,48).data;
+              let transparent=false,weight=0,dark=0,light=0;
+              for(let i=0;i<pixels.length;i+=4) {
+                const alpha=pixels[i+3]/255;
+                if(alpha<.98) transparent=true;
+                if(alpha<.1) continue;
+                const c=[pixels[i],pixels[i+1],pixels[i+2],1];
+                weight+=alpha;
+                if(Math.max(...c.slice(0,3))-Math.min(...c.slice(0,3))<24) {
+                  if(luminance(c)<.12) dark+=alpha;
+                  if(luminance(c)>.8) light+=alpha;
+                }
+              }
+              if(!transparent) filter='none';
+              else if(weight>0) {
+                const backdrop=(state.get(el.parentElement)||{bg:canvas}).bg;
+                if(dark/weight>.95) filter=luminance(backdrop)<.12?'invert(1)':'none';
+                else if(light/weight>.95) filter=luminance(backdrop)>.8?'invert(1)':'none';
+              }
+            } catch (_) { /* Tainted canvases keep the local contour fallback. */ }
+          }
+          set(el,'filter',filter);
+        };
+        protectArtwork();
+        if(el.tagName==='IMG' && !el.complete) el.addEventListener('load',protectArtwork,{once:true});
         set(el,'mix-blend-mode','normal');
       });
       root.dataset.bondmailDarkReady='true';

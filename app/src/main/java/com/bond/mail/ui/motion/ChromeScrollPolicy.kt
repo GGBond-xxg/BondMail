@@ -1,7 +1,11 @@
 package com.bond.mail.ui.motion
 
 /** Positive deltas advance into content; negative deltas return towards its start. */
-internal class ChromeScrollPolicy(private val hideThreshold: Float, private val revealThreshold: Float) {
+internal class ChromeScrollPolicy(
+    private val hideThreshold: Float,
+    private val revealThreshold: Float,
+    private val keepVisibleForShortPages: Boolean = true,
+) {
     private var accumulated = 0f
     private var direction = 0
 
@@ -13,8 +17,9 @@ internal class ChromeScrollPolicy(private val hideThreshold: Float, private val 
         atStart: Boolean = false,
         scrollRange: Float = Float.POSITIVE_INFINITY,
     ): Boolean {
-        // A short page must keep its controls, including when content shrinks after loading.
-        if (scrollRange < hideThreshold || atStart) { reset(); return true }
+        // Lists keep their controls on short pages. Readers can also hide floating actions
+        // through a deliberate edge swipe, where there is no remaining content to scroll.
+        if ((keepVisibleForShortPages && scrollRange < hideThreshold) || atStart) { reset(); return true }
         if (delta == 0f) return visible
         val nextDirection = delta.compareTo(0f)
         if (direction != nextDirection) accumulated = 0f

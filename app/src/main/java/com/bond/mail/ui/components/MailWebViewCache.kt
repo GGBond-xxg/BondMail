@@ -293,7 +293,12 @@ internal object MailWebViewCache {
         if (darkMode && header.displayMode != MailDisplayMode.AUTO) {
             markDarkModeLogoImages(document)
         }
-        if (darkMode && header.displayMode == MailDisplayMode.AUTO) markCathayNightArtwork(document)
+        if (darkMode && header.displayMode == MailDisplayMode.AUTO) {
+            markCathayNightArtwork(document)
+            markOkxNightArtwork(document)
+            markSparkNightArtwork(document)
+            removeVerifiedSolidBackgroundImages(document)
+        }
         enhanceKnownSenderBranding(
             document = document,
             isFacebookSender = facebookSender,
@@ -2238,7 +2243,7 @@ internal object MailWebViewCache {
      * spacing intact and cap only clearly desktop-sized horizontal offsets.
      */
     private fun normalizeHorizontalSpacing(document: Document) {
-        document.select("td, th, div, section, article, main, blockquote").forEach { element ->
+        document.select("td, th, div, section, article, main, blockquote, p, h1, h2, h3, h4, h5, h6").forEach { element ->
             val style = element.attr("style")
             if (style.isNotBlank()) element.attr("style", capHorizontalSpacing(style))
         }
@@ -2248,33 +2253,33 @@ internal object MailWebViewCache {
         }
     }
 
-    private fun capHorizontalSpacing(css: String): String {
-        var result = HORIZONTAL_SPACING.replace(css) { match ->
-            val value = match.groupValues[3].toFloatOrNull() ?: return@replace match.value
-            if (value >= 48f) {
-                "${match.groupValues[1]}${match.groupValues[2]}:24px${match.groupValues[4]};"
-            } else {
-                match.value
+    internal fun capHorizontalSpacing(css: String): String = SPACING_DECLARATION.replace(css) { match ->
+        val property = match.groupValues[2]
+        val original = match.groupValues[3].trim()
+        val important = Regex("(?i)\\s*!important\\s*$").find(original)?.value.orEmpty()
+        val values = original.removeSuffix(important).trim().split(Regex("\\s+")).toMutableList()
+        if (values.size !in 1..4) return@replace match.value
+        val pixels = values.map { value ->
+            val number = Regex("""(\d+(?:\.\d+)?)(px)?""", RegexOption.IGNORE_CASE).matchEntire(value)
+                ?: return@replace match.value
+            val amount = number.groupValues[1].toFloat()
+            if (number.groupValues[2].isEmpty() && amount != 0f) return@replace match.value
+            amount
+        }
+        val longhand = property.contains('-')
+        if (longhand && values.size != 1) return@replace match.value
+        if (!longhand && values.size == 1 && pixels[0] >= 48f) {
+            values += "24px" // Keep the authored vertical inset.
+        } else {
+            val horizontal = if (longhand) listOf(0) else if (values.size == 4) listOf(1, 3) else listOf(1)
+            var changed = false
+            for (index in horizontal) if (index < pixels.size && pixels[index] >= 48f) {
+                values[index] = "24px"
+                changed = true
             }
+            if (!changed) return@replace match.value
         }
-        result = BOX_SPACING_TWO.replace(result) { match ->
-            val horizontal = match.groupValues[4].toFloatOrNull() ?: return@replace match.value
-            val capped = if (horizontal >= 48f) "24" else match.groupValues[4]
-            "${match.groupValues[1]}${match.groupValues[2]}:${match.groupValues[3]}px ${capped}px${match.groupValues[5]};"
-        }
-        result = BOX_SPACING_THREE.replace(result) { match ->
-            val horizontal = match.groupValues[4].toFloatOrNull() ?: return@replace match.value
-            val capped = if (horizontal >= 48f) "24" else match.groupValues[4]
-            "${match.groupValues[1]}${match.groupValues[2]}:${match.groupValues[3]}px ${capped}px ${match.groupValues[5]}px${match.groupValues[6]};"
-        }
-        result = BOX_SPACING_FOUR.replace(result) { match ->
-            val right = match.groupValues[4].toFloatOrNull() ?: return@replace match.value
-            val left = match.groupValues[6].toFloatOrNull() ?: return@replace match.value
-            val cappedRight = if (right >= 48f) "24" else match.groupValues[4]
-            val cappedLeft = if (left >= 48f) "24" else match.groupValues[6]
-            "${match.groupValues[1]}${match.groupValues[2]}:${match.groupValues[3]}px ${cappedRight}px ${match.groupValues[5]}px ${cappedLeft}px${match.groupValues[7]};"
-        }
-        return result
+        "${match.groupValues[1]}$property:${values.joinToString(" ")}$important"
     }
 
     private fun removeWideMinimumWidths(document: Document, threshold: Float) {
@@ -2736,27 +2741,9 @@ internal object MailWebViewCache {
         "(?i)(^|;)\\s*white-space\\s*:\\s*nowrap\\s*(?:!important)?\\s*;?",
     )
 
-    private val HORIZONTAL_SPACING = Regex(
-        "(?i)(^|[;{])\\s*((?:padding|margin)-(?:left|right))\\s*:\\s*" +
-            "(\\d+(?:\\.\\d+)?)px(\\s*!important)?\\s*;?",
-    )
-
-    private val BOX_SPACING_TWO = Regex(
-        "(?i)(^|[;{])\\s*(padding|margin)\\s*:\\s*" +
-            "(\\d+(?:\\.\\d+)?)px\\s+(\\d+(?:\\.\\d+)?)px(\\s*!important)?\\s*;?",
-    )
-
-    private val BOX_SPACING_THREE = Regex(
-        "(?i)(^|[;{])\\s*(padding|margin)\\s*:\\s*" +
-            "(\\d+(?:\\.\\d+)?)px\\s+(\\d+(?:\\.\\d+)?)px\\s+" +
-            "(\\d+(?:\\.\\d+)?)px(\\s*!important)?\\s*;?",
-    )
-
-    private val BOX_SPACING_FOUR = Regex(
-        "(?i)(^|[;{])\\s*(padding|margin)\\s*:\\s*" +
-            "(\\d+(?:\\.\\d+)?)px\\s+(\\d+(?:\\.\\d+)?)px\\s+" +
-            "(\\d+(?:\\.\\d+)?)px\\s+(\\d+(?:\\.\\d+)?)px" +
-            "(\\s*!important)?\\s*;?",
+    // Match a complete declaration, never the first two values of a 3/4-value shorthand.
+    private val SPACING_DECLARATION = Regex(
+        """(?i)(^|[;{])\s*((?:padding|margin)(?:-(?:left|right))?)\s*:\s*([^;{}]+)(?=;|\}|$)""",
     )
 
     private val RESPONSIVE_MEDIA_QUERY = Regex(

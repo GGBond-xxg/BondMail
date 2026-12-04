@@ -27,6 +27,35 @@ import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.atomic.AtomicInteger
 
 class MailDarkModeTest {
+    @Test fun reportedSparkSurveyFitsAndKeepsReadableColors() = runBlocking {
+        org.junit.Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("auditReportedSpark") == "true")
+        val path = instrumentation.targetContext.getDatabasePath("bond_mail.db")
+        val html = android.database.sqlite.SQLiteDatabase.openDatabase(path.path, null,
+            android.database.sqlite.SQLiteDatabase.OPEN_READONLY).use { db ->
+            db.rawQuery("SELECT bodyHtml FROM messages WHERE lower(senderAddress) LIKE '%spark%' AND bodyLoaded=1 AND bodyHtml LIKE '%id=\"subtitle\"%' AND bodyHtml LIKE '%class=\"nps\"%' ORDER BY receivedAt DESC LIMIT 1", null).use {
+                assertTrue("Reported survey must be cached", it.moveToFirst()); it.getString(0)
+            }
+        }
+        for (width in listOf(320, 385)) for (night in listOf(false, true)) render(prepare(html, night), width) { view ->
+            adapt(view)
+            val result = evaluate(view, """
+                const e=document.getElementById('subtitle'),s=getComputedStyle(e),a=document.querySelector('.nps a'),b=getComputedStyle(a);
+                return [e.clientWidth-parseFloat(s.paddingLeft)-parseFloat(s.paddingRight),e.parentElement.clientWidth,
+                  s.padding,s.color,b.backgroundColor,b.borderTopColor,window.innerWidth,screen.width,
+                  matchMedia('(min-device-width:320px) and (max-device-width:480px)').matches];
+            """.trimIndent())
+            android.util.Log.i("MailSparkAudit", "width=$width night=$night styles=$result")
+            assertTrue("Survey subtitle must use available phone width: $result", result.getDouble(0) >= result.getDouble(1)*.65)
+            if (night) {
+                assertEquals("Button fill and matching authored border must adapt together", result.getString(4), result.getString(5))
+                assertEquals("Survey text must remain readable", 0, evaluate(view, fullAudit).getJSONArray(0).length())
+                assertEquals("Spark wordmark must stay visible while retaining its blue hue",
+                    "invert(1) hue-rotate(180deg)", evaluate(view,
+                        "return [getComputedStyle(document.getElementById('logo-spark')).filter];").getString(0))
+            }
+        }
+    }
+
     @Test fun actualReaderAppliesNightColorsBeforeRevealAndRestoresDayTheme() {
         val theme = mutableStateOf(ThemeMode.DARK)
         val active = AtomicReference<WebView>()
@@ -64,6 +93,16 @@ class MailDarkModeTest {
                 if (mode == ThemeMode.DARK) {
                     assertEquals("true", result.getString(0))
                     assertEquals(0, evaluate(view, audit).getInt(0))
+                    if (index == 0) {
+                        evaluate(view, "document.getElementById('padded-image').scrollIntoView({block:'center'});return [true];")
+                        instrumentation.waitForIdleSync()
+                        Thread.sleep(250)
+                        val screenshot = instrumentation.uiAutomation.takeScreenshot()
+                        assertNotNull(screenshot)
+                        java.io.File(instrumentation.targetContext.getExternalFilesDir(null), "night-mode-qa.png")
+                            .outputStream().use { screenshot.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+                        screenshot.recycle()
+                    }
                 } else {
                     assertEquals("", result.getString(0))
                     assertEquals("rgb(255, 255, 255)", result.getString(1))
@@ -97,6 +136,12 @@ class MailDarkModeTest {
                 val result = evaluate(view, fullAudit)
                 textRuns += result.getInt(1)
                 if (result.getJSONArray(0).length() > 0) failures += "sample $index: ${result.getJSONArray(0)}"
+                if (sample.first.substringAfterLast('@').endsWith("okx.com")) {
+                    assertEquals("OKX solid footer must not turn text into dark strips", 0,
+                        evaluate(view, "return [document.querySelectorAll('.footer-container [data-bondmail-dark-text]').length];").getInt(0))
+                    val footer = evaluate(view, "const e=document.querySelector('.footer-container');return [e?getComputedStyle(e).backgroundImage:'none'];")
+                    assertEquals("OKX footer must use the night panel color", "none", footer.getString(0))
+                }
                 if (sample.first.substringAfterLast('@').endsWith("cathaypacific.com") &&
                     hasCathayPhoneLayout(org.jsoup.Jsoup.parse(sample.second))) {
                     assertEquals(MailDocumentLayout.FLUID, night.layout)
@@ -125,9 +170,36 @@ class MailDarkModeTest {
                 assertTrue("Main canvas must be dark", result.getDouble(1) < .13)
                 assertEquals("Media pixels/geometry and hidden copy must survive", before.getString(0), evaluate(view, snapshot).getString(0))
                 val plates = evaluate(view, "return [getComputedStyle(document.getElementById('white-logo')).backgroundColor,getComputedStyle(document.getElementById('black-logo')).backgroundColor,getComputedStyle(document.getElementById('current-color')).fill];")
-                assertEquals("rgb(17, 17, 17)", plates.getString(0))
-                assertEquals("rgb(255, 255, 255)", plates.getString(1))
+                assertEquals("rgba(0, 0, 0, 0)", plates.getString(0))
+                assertEquals("rgba(0, 0, 0, 0)", plates.getString(1))
                 assertEquals("rgb(0, 128, 0)", plates.getString(2))
+                assertEquals("All visible text, including inherited colors, must remain readable",
+                    0, evaluate(view, fullAudit).getJSONArray(0).length())
+                val footer = evaluate(view, """
+                    const e=document.getElementById('okx-footer'),s=getComputedStyle(e);
+                    return [s.backgroundImage,s.backgroundColor,e.querySelectorAll('[data-bondmail-dark-text]').length];
+                """.trimIndent())
+                assertEquals("Verified solid image must not remain as a bright background", "none", footer.getString(0))
+                assertEquals("rgb(19, 19, 21)", footer.getString(1))
+                assertEquals("Footer copy must have one continuous background", 0, footer.getInt(2))
+                val media = evaluate(view, """
+                    return [['padded-image','black-logo','white-logo','opaque-image','qr'].map(id=>{
+                      const e=document.getElementById(id),s=getComputedStyle(e);
+                      return [s.backgroundColor,s.filter,e.getBoundingClientRect().width,e.naturalWidth];
+                    })];
+                """.trimIndent()).getJSONArray(0)
+                for (index in 0 until media.length()) {
+                    val item = media.getJSONArray(index)
+                    assertEquals("No rectangular image backing", "rgba(0, 0, 0, 0)", item.getString(0))
+                    if (index < 4) {
+                        assertEquals("Decoded pixels determine artwork contrast",
+                            if (index < 2) "invert(1)" else "none", item.getString(1))
+                        assertEquals("Real PNG must load", 32, item.getInt(3))
+                    } else assertTrue("Unreadable media retains contour protection", item.getString(1).contains("drop-shadow"))
+                }
+                assertEquals("Image padding and object-fit geometry must survive",
+                    JSONArray(before.getString(0)).getJSONArray(2).getDouble(4),
+                    media.getJSONArray(0).getDouble(2), .1)
                 assertTrue("Sender span selectors cannot hide the artwork caption", evaluate(view,
                     "return [document.querySelector('#artwork [data-bondmail-dark-text]').getBoundingClientRect().width];").getDouble(0) > 0)
                 assertEquals("Script/handler must remain blocked", "undefined", result.getString(2))
@@ -162,14 +234,14 @@ class MailDarkModeTest {
     }
 
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
-    private fun render(document: PreparedMailDocument, block: (WebView) -> Unit) {
+    private fun render(document: PreparedMailDocument, widthCssPx: Int? = null, block: (WebView) -> Unit) {
         lateinit var view: WebView
         instrumentation.runOnMainSync {
             view = WebView(instrumentation.targetContext).apply {
                 settings.javaScriptEnabled = true
                 settings.blockNetworkLoads = true
                 settings.useWideViewPort = true
-                layout(0, 0, 1080, 2400)
+                layout(0, 0, widthCssPx?.let { (it * resources.displayMetrics.density).toInt() } ?: 1080, 2400)
             }
         }
         try { load(view, document); block(view) }
@@ -184,6 +256,9 @@ class MailDarkModeTest {
             view.loadDataWithBaseURL("https://example.invalid", document.html, "text/html", "UTF-8", null)
         }
         assertTrue(done.await(20, TimeUnit.SECONDS))
+        // Compare palettes after the shared layout pass; its watcher/data attributes are
+        // intentionally installed in both day and night documents before color adaptation.
+        evaluate(view, MAIL_LAYOUT_REPAIR_SCRIPT + "\nreturn [true];")
     }
     private fun adapt(view: WebView) {
         val done = CountDownLatch(1)
@@ -212,7 +287,7 @@ class MailDarkModeTest {
     )
 
     private val snapshot = """
-        const ids=['qr','vector','hidden','transparent','zero','preview'];
+        const ids=['qr','vector','padded-image','hidden','transparent','zero','preview'];
         return [JSON.stringify(ids.map(id=>{const e=document.getElementById(id),s=getComputedStyle(e);
           return [id,e.textContent,e.getAttribute('src'),e.getAttribute('fill'),e.getBoundingClientRect().width,
             s.display,s.visibility,s.opacity,id==='transparent'?s.webkitTextFillColor:''];}))];
@@ -233,6 +308,17 @@ class MailDarkModeTest {
         return [failures,lum(background(document.getElementById('bondmail-message-body'))),typeof window.senderRan];
     """.trimIndent()
 
+    private fun transparentArtwork(color: Int, opaque: Boolean = false): String {
+        val bitmap = android.graphics.Bitmap.createBitmap(32, 32, android.graphics.Bitmap.Config.ARGB_8888)
+        if (opaque) bitmap.eraseColor(android.graphics.Color.WHITE)
+        android.graphics.Canvas(bitmap).drawRect(6f, 6f, 26f, 26f,
+            android.graphics.Paint().apply { this.color = color })
+        val bytes = java.io.ByteArrayOutputStream()
+        bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, bytes)
+        bitmap.recycle()
+        return "data:image/png;base64," + android.util.Base64.encodeToString(bytes.toByteArray(), android.util.Base64.NO_WRAP)
+    }
+
     private val fixture = """
         <html><head><style>
           .white{background:white!important;color:#111!important}.muted{color:#aaa!important}
@@ -249,15 +335,23 @@ class MailDarkModeTest {
         <div style='background:rgba(255,255,255,.7)'><span data-check style='color:rgba(0,0,0,.2)'>Alpha colors</span></div>
         <a data-check style='background:#7132f5;color:white' href='https://example.invalid'>Call to action</a>
         <div style='background-image:linear-gradient(white,black)'><p id='artwork' data-check style='color:white'>Text over artwork</p></div>
+        <div id='okx-footer' style='background-color:#fafafa;background-image:url("https://static.coinall.ltd/cdn/assets/imgs/245/490940FE70FB2B95.png")'>
+          <p data-check style='color:#000'>Footer help and legal copy</p>
+          <a data-check style='color:#000' href='https://example.invalid'>Customer support</a>
+        </div>
         <div style='opacity:.1'><span data-check>Faint copy</span></div>
         <p id='hidden' style='display:none;color:white'>Preheader</p>
         <p id='transparent' style='color:transparent'>Transparent preheader</p>
         <p id='zero' style='opacity:0'>Invisible preheader</p>
         <p id='preview' style='max-height:0;overflow:hidden'>Clipped preview</p>
+        <p data-check style='background:#000;color:#000!important'>Black authored text on black</p>
+        <div style='background:#000'><a href='https://example.invalid'><strong data-check style='color:#000;-webkit-text-fill-color:#000'>Nested black link</strong></a></div>
+        <img id='padded-image' width='100' height='60' style='box-sizing:content-box;padding:10px;background:#fff!important;object-fit:contain' src='${transparentArtwork(android.graphics.Color.BLACK)}'>
+        <img id='opaque-image' width='50' height='50' src='${transparentArtwork(android.graphics.Color.BLACK, opaque = true)}'>
         <img id='qr' width='96' height='96' src='cid:test-qr' onerror='window.senderRan=true'>
         <svg width='30' height='30'><path id='vector' fill='#111111' d='M0 0h30v30H0z'/></svg>
-        <div style='background:#111'><img id='white-logo' src='cid:white-logo' width='30' height='30'></div>
-        <div style='background:white'><img id='black-logo' src='cid:black-logo' width='30' height='30'></div>
+        <div style='background:#111'><img id='white-logo' src='${transparentArtwork(android.graphics.Color.WHITE)}' width='30' height='30'></div>
+        <div style='background:white'><img id='black-logo' src='${transparentArtwork(android.graphics.Color.BLACK)}' width='30' height='30'></div>
         <div style='color:green'><svg width='30' height='30'><path id='current-color' fill='currentColor' d='M0 0h30v30H0z'/></svg></div>
         </body></html>
     """.trimIndent()

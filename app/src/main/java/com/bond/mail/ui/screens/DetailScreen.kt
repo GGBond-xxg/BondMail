@@ -273,8 +273,9 @@ fun DetailScreen(
         }
         reportFirstContentReady()
     }
-    // Match the inbox: both bars leave while reading forward and return on reverse scrolling.
+    // Short mail can dismiss the floating actions without leaving an empty top app bar slot.
     var chromeVisible by remember(messageId) { mutableStateOf(true) }
+    var topChromeVisible by remember(messageId) { mutableStateOf(true) }
     var confirmDelete by remember(messageId) { mutableStateOf(false) }
     val attachmentDownloadStore = remember(context) { AttachmentDownloadStore(context.applicationContext) }
     var attachmentListOpen by remember(messageId) { mutableStateOf(false) }
@@ -739,6 +740,7 @@ fun DetailScreen(
                     onExternalLink = { externalUrl = it },
                     onAttachmentClick = ::requestAttachment,
                     onChromeVisibilityChanged = { visible -> chromeVisible = visible },
+                    onTopChromeVisibilityChanged = { visible -> topChromeVisible = visible },
                     onContentScrollChanged = { scrollY ->
                         mailContentScrollY.intValue = scrollY.coerceAtLeast(0)
                     },
@@ -898,7 +900,7 @@ fun DetailScreen(
             LocalGlassBackdrop provides glassBackdrop.takeIf { glassEnabled },
         ) {
             BondTopChrome(
-                visible = chromeVisible,
+                visible = topChromeVisible,
                 backdrop = glassBackdrop.takeIf { chromeBackdropEnabled },
                 modifier = Modifier.align(Alignment.TopCenter)
                     .onSizeChanged { measuredTopBarHeight = it.height },
@@ -1181,6 +1183,7 @@ internal fun MailHtmlView(
     onDocumentReady: () -> Unit,
     onRenderFailure: () -> Unit,
     onRendererGone: () -> Unit,
+    onTopChromeVisibilityChanged: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     // Cache Chromium into its own hardware texture before Backdrop or the reader-only back
@@ -1198,7 +1201,8 @@ internal fun MailHtmlView(
     val chromeHideThresholdPx = with(density) { 72.dp.roundToPx() }
     val chromeRevealThresholdPx = with(density) { 56.dp.roundToPx() }
     val chromeScrollPolicy = remember(cacheKey, chromeHideThresholdPx, chromeRevealThresholdPx) {
-        com.bond.mail.ui.motion.ChromeScrollPolicy(chromeHideThresholdPx.toFloat(), chromeRevealThresholdPx.toFloat())
+        com.bond.mail.ui.motion.ChromeScrollPolicy(chromeHideThresholdPx.toFloat(), chromeRevealThresholdPx.toFloat(),
+            keepVisibleForShortPages = false)
     }
     val topContentInsetCssPx = topContentInset.value.roundToInt()
     val subjectBlockHeightCssPx = headerLayout.subjectBlockHeight.value.roundToInt().coerceAtLeast(1)
@@ -1361,6 +1365,7 @@ internal fun MailHtmlView(
     val latestOnAttachmentClick by rememberUpdatedState(onAttachmentClick)
     val latestOnRemoteImagesChanged by rememberUpdatedState(onRemoteImagesChanged)
     val latestOnChromeVisibilityChanged by rememberUpdatedState(onChromeVisibilityChanged)
+    val latestOnTopChromeVisibilityChanged by rememberUpdatedState(onTopChromeVisibilityChanged)
     val latestOnContentScrollChanged by rememberUpdatedState(onContentScrollChanged)
     val latestOnRenderStarted by rememberUpdatedState(onRenderStarted)
     val latestOnDocumentReady by rememberUpdatedState(onDocumentReady)
@@ -1557,14 +1562,25 @@ internal fun MailHtmlView(
                                         val pull = latestOnTopPullDelta(fingerDelta)
                                         holder.topPullActive = pull > 0.5f
                                         chromeScrollPolicy.reset()
+                                        latestOnTopChromeVisibilityChanged(true)
                                         if (!holder.requestedChromeVisible) {
                                             holder.requestedChromeVisible = true
                                             latestOnChromeVisibilityChanged(true)
                                         }
                                     }
 
-                                    // Finger travel is not content travel: short mail and an edge
-                                    // drag must not hide either bar. The scroll callback owns this.
+                                    // A short mail (or a reader already at its bottom) cannot
+                                    // consume an upward swipe. Still let that deliberate reading
+                                    // gesture dismiss the floating actions covering its footer.
+                                    if (!shouldDriveTopPull && webView != null && fingerDelta < 0f &&
+                                        !webView.canScrollVertically(1) &&
+                                        abs(event.rawY - holder.touchStartY) > abs(event.rawX - holder.touchStartX)) {
+                                        val next = chromeScrollPolicy.scroll(-fingerDelta, holder.requestedChromeVisible)
+                                        if (next != holder.requestedChromeVisible) {
+                                            holder.requestedChromeVisible = next
+                                            latestOnChromeVisibilityChanged(next)
+                                        }
+                                    }
                                 }
 
                                 MotionEvent.ACTION_UP,
@@ -1608,6 +1624,7 @@ internal fun MailHtmlView(
                                 atStart = scrollY <= 8,
                                 scrollRange = range,
                             )
+                            latestOnTopChromeVisibilityChanged(range < chromeHideThresholdPx || next)
                             if (next != holder.requestedChromeVisible) {
                                 holder.requestedChromeVisible = next
                                 latestOnChromeVisibilityChanged(next)
@@ -1854,6 +1871,7 @@ internal fun MailHtmlView(
                         webView.postOnAnimation { webView.scrollTo(0, 0) }
                         latestOnContentScrollChanged(0)
                         latestOnChromeVisibilityChanged(true)
+                        latestOnTopChromeVisibilityChanged(true)
                         // This exact WebView still owns the fully committed pixels for this key.
                         // It is acquired preferentially, so showing it immediately avoids replaying
                         // the preview/HTML swap every time the same message is reopened.
@@ -1892,6 +1910,7 @@ internal fun MailHtmlView(
                             holder.touchTravel = 0f
                             holder.requestedChromeVisible = true
                             latestOnChromeVisibilityChanged(true)
+                            latestOnTopChromeVisibilityChanged(true)
                         }
                         MailLog.d(
                             MailLog.WEB,
