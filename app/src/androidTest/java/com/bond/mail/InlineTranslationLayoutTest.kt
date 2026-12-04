@@ -49,6 +49,7 @@ class InlineTranslationLayoutTest {
         val zoomed = mutableStateOf(true)
         val imagesPending = mutableStateOf(true)
         val attachmentPending = mutableStateOf(true)
+        val verificationAvailable = mutableStateOf(true)
         val copyResult = mutableStateOf<Boolean?>(null)
         val context = instrumentation.targetContext
         val container = (context.applicationContext as MailApplication).container
@@ -91,9 +92,9 @@ class InlineTranslationLayoutTest {
                                         extraAction = if (imagesPending.value) { {
                                             MessageFloatingIconAction(Icons.Default.Image, "Load images", onClick = { imagesPending.value = false })
                                         } } else null,
-                                        verificationAction = { VerificationCodeAction(fixture, container, onResult = { copied ->
+                                        verificationAction = if (verificationAvailable.value) { { VerificationCodeAction(fixture, container, onResult = { copied ->
                                             copyResult.value = copied
-                                        }) },
+                                        }) } } else null,
                                         zoomResetAction = if (zoomed.value) { {
                                             MessageFloatingIconAction(Icons.Default.RestartAlt, "Reset zoom", onClick = { zoomed.value = false })
                                         } } else null)
@@ -129,10 +130,14 @@ class InlineTranslationLayoutTest {
             assertEquals("Zoom reset stays at the right", initial.centerX(), reset.visibleBounds.centerX())
             val images = device.findObject(By.desc("Load images"))
             assertEquals("Images share the upper row", reset.visibleBounds.centerY(), images.visibleBounds.centerY())
-            assertTrue("Images stay left of translation actions", images.visibleBounds.right < original.visibleBounds.left)
+            val actionGap = initial.left - copyBounds.right
+            assertEquals("Upper actions stay together", actionGap.toDouble(),
+                (reset.visibleBounds.left - images.visibleBounds.right).toDouble(), 1.0)
             val attachment = device.findObject(By.desc("Download attachments"))
             assertEquals("Attachments share the lower row", initial.centerY(), attachment.visibleBounds.centerY())
             assertTrue("Attachments stay at the leading edge", attachment.visibleBounds.right < original.visibleBounds.left)
+            assertEquals("Attachments stay beside restore", actionGap.toDouble(),
+                (original.visibleBounds.left - attachment.visibleBounds.right).toDouble(), 1.0)
             device.takeScreenshot(File(context.getExternalFilesDir(null), "reader-actions-two-rows.png"))
             attachment.click()
             assertTrue(device.wait(Until.gone(By.desc("Download attachments")), 3000))
@@ -205,6 +210,31 @@ class InlineTranslationLayoutTest {
                 device.findObject(By.desc("取消")).click()
                 instrumentation.waitForIdleSync()
                 assertEquals(0, state.request)
+            }
+            // The reported gap occurred when there was a translation but no verification code.
+            for (style in UiStyle.entries) {
+                scenario.onActivity {
+                    settings.value = settings.value.copy(uiStyle = style)
+                    verificationAvailable.value = false
+                    state.showOriginal = false
+                    state.busy = false
+                }
+                assertTrue(device.wait(Until.gone(By.desc("复制验证码")), 3000))
+                val restoredControl = device.wait(Until.findObject(By.desc("查看原文")), 5000)
+                if (restoredControl == null) {
+                    device.dumpWindowHierarchy(File(context.getExternalFilesDir(null), "compact-actions-missing-$style.xml"))
+                }
+                assertNotNull("Restore is visible in $style", restoredControl)
+                val restored = restoredControl!!.visibleBounds
+                val trailing = device.findObject(By.desc("翻译邮件")).visibleBounds
+                assertEquals("No empty code slot in $style", actionGap.toDouble(),
+                    (trailing.left - restored.right).toDouble(), 1.0)
+                assertTrue("Translate remains above delete in $style", kotlin.math.abs(
+                    device.findObject(By.desc("删除")).visibleBounds.centerX() - trailing.centerX()) <= 1)
+                device.findObject(By.desc("查看原文")).click()
+                assertTrue(device.wait(Until.gone(By.desc("查看原文")), 3000))
+                assertEquals("A single action remains anchored in $style", trailing,
+                    device.findObject(By.desc("翻译邮件")).visibleBounds)
             }
         }
     }

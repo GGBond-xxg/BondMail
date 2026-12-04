@@ -1094,32 +1094,32 @@ internal fun MessageTranslationActions(translation: InlineMailTranslationState, 
                 else tr(translation.error!!), modifier = Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurface)
         }
-        // Optional image loading and zoom reset stay above the four stable bottom slots.
+        // Keep optional image loading and zoom reset together above the main actions.
         if (zoomResetAction != null || extraAction != null) Row(
             Modifier.fillMaxWidth().padding(end = (com.bond.mail.ui.theme.bottomDockHeight() - 48.dp) / 2),
             horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             extraAction?.invoke()
-            Spacer(Modifier.weight(1f))
             zoomResetAction?.invoke()
         }
-        // Fixed slots: download attachments, restore original, copy code, translate/cancel.
-        Row(Modifier.fillMaxWidth().padding(end = (com.bond.mail.ui.theme.bottomDockHeight() - 48.dp) / 2), verticalAlignment = Alignment.CenterVertically) {
-            if (attachmentAction != null) attachmentAction() else Spacer(Modifier.size(48.dp))
-            Spacer(Modifier.weight(1f))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (translation.displayed != null) MessageFloatingIconAction(
-                    icon = Icons.Outlined.Restore, label = tr("translation_original"),
-                    onClick = { translation.showOriginal = true },
-                ) else Spacer(Modifier.size(48.dp))
-                if (verificationAction != null) verificationAction() else Spacer(Modifier.size(48.dp))
-                MessageFloatingIconAction(
-                    icon = if (translation.busy) Icons.Outlined.Close else Icons.Outlined.Translate,
-                    label = tr(if (translation.busy) "cancel" else "translate_body"),
-                    enabled = enabled, onClick = translation::translateOrCancel,
-                )
-            }
+        // Only visible actions occupy space; translate stays anchored above the delete button.
+        Row(
+            Modifier.fillMaxWidth().padding(end = (com.bond.mail.ui.theme.bottomDockHeight() - 48.dp) / 2),
+            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            attachmentAction?.invoke()
+            if (translation.displayed != null) MessageFloatingIconAction(
+                icon = Icons.Outlined.Restore, label = tr("translation_original"),
+                onClick = { translation.showOriginal = true },
+            )
+            verificationAction?.invoke()
+            MessageFloatingIconAction(
+                icon = if (translation.busy) Icons.Outlined.Close else Icons.Outlined.Translate,
+                label = tr(if (translation.busy) "cancel" else "translate_body"),
+                enabled = enabled, onClick = translation::translateOrCancel,
+            )
         }
     }
 }
