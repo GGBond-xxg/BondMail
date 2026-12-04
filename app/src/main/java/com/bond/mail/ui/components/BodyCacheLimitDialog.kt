@@ -17,10 +17,12 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.bond.mail.data.db.MAX_MESSAGE_BODY_CACHE_LIMIT
+import com.bond.mail.data.settings.UiStyle
 import com.bond.mail.ui.i18n.tr
 import com.bond.mail.ui.theme.BondAlertDialog
 import com.bond.mail.ui.theme.BondFormAction
 import com.bond.mail.ui.theme.BondTextField
+import com.bond.mail.ui.theme.LocalUiStyle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -31,6 +33,7 @@ internal fun BodyCacheLimitDialog(currentLimit: Int, onSave: suspend (Int) -> Un
     var failed by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val value = input.toIntOrNull()?.takeIf { it in 1..MAX_MESSAGE_BODY_CACHE_LIMIT }
+    val actionModifier = if (LocalUiStyle.current == UiStyle.MIUIX) Modifier.fillMaxWidth() else Modifier
     fun save() {
         val limit = value ?: return
         if (saving) return
@@ -58,7 +61,8 @@ internal fun BodyCacheLimitDialog(currentLimit: Int, onSave: suspend (Int) -> Un
             }
         },
         confirmButton = { BondFormAction(onClick = { save() }, enabled = value != null && !saving,
-            modifier = Modifier.testTag("body-cache-limit-save")) { Text(tr("save")) } },
-        dismissButton = { BondFormAction(onClick = onDismiss, enabled = !saving) { Text(tr("cancel")) } },
+            modifier = actionModifier.testTag("body-cache-limit-save")) { Text(tr("save")) } },
+        dismissButton = { BondFormAction(onClick = onDismiss, modifier = actionModifier,
+            enabled = !saving) { Text(tr("cancel")) } },
     )
 }

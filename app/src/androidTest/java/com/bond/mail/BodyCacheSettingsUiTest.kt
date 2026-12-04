@@ -57,6 +57,21 @@ class BodyCacheSettingsUiTest {
                 }
                 assertTrue("Editor appears for $style/$mode",device.wait(Until.hasObject(By.clazz("android.widget.EditText")),5000))
                 instrumentation.waitForIdleSync();Thread.sleep(500)
+                if (style == UiStyle.MIUIX) {
+                    fun actionBounds(label: String): android.graphics.Rect {
+                        var node = device.findObject(By.text(label))!!
+                        while (!node.isClickable && node.parent != null) node = node.parent
+                        assertTrue("$label is a button", node.isClickable)
+                        return node.visibleBounds
+                    }
+                    val cancel = actionBounds("取消")
+                    val save = actionBounds("保存")
+                    assertEquals("Actions share a row in $mode", cancel.top, save.top)
+                    assertEquals("Actions share a height in $mode", cancel.height(), save.height())
+                    assertTrue("Actions have equal widths in $mode", kotlin.math.abs(cancel.width() - save.width()) <= 1)
+                    assertTrue("Actions fill their half of the dialog in $mode", cancel.width() > device.displayWidth * 0.32)
+                    assertTrue("Cancel precedes save with a gap in $mode", cancel.right < save.left)
+                }
                 val shot=instrumentation.uiAutomation.takeScreenshot()
                 java.io.File(instrumentation.targetContext.getExternalFilesDir(null),"cache-settings-$style-$mode.png")
                     .outputStream().use { shot.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it) }
@@ -68,8 +83,17 @@ class BodyCacheSettingsUiTest {
                 Thread.sleep(150)
                 assertEquals("Invalid input must not save",-1,saved.get())
                 field.text="42"
-                val save=device.wait(Until.findObject(By.text("保存")),3000)!!
-                save.click()
+                instrumentation.waitForIdleSync()
+                device.waitForIdle()
+                var saveBounds: android.graphics.Rect? = null
+                val buttonBy = System.currentTimeMillis() + 3000
+                while (saveBounds == null && System.currentTimeMillis() < buttonBy) {
+                    try { saveBounds = device.findObject(By.text("保存"))?.visibleBounds }
+                    catch (_: androidx.test.uiautomator.StaleObjectException) { Thread.sleep(30) }
+                }
+                assertNotNull("Save button remains available for $style/$mode", saveBounds)
+                val bounds = saveBounds!!
+                device.click(bounds.centerX(), bounds.centerY())
                 val savedBy=System.currentTimeMillis()+3000
                 while (saved.get()!=42 && System.currentTimeMillis()<savedBy) Thread.sleep(30)
                 assertEquals("Valid input saves for $style/$mode",42,saved.get())
