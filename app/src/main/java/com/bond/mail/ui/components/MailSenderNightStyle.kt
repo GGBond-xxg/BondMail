@@ -3,6 +3,45 @@ package com.bond.mail.ui.components
 import org.jsoup.nodes.Document
 import java.net.URI
 
+/** This verified offer is one blue composition sliced into PNGs and live table cells. */
+internal fun preserveGetblockOfferArtwork(document: Document) {
+    val base = "/46ab3bd5/"
+    val price = base + "AyEsbN1ekLX11Gb5dPzVvri8OcMZqy.png"
+    val backgrounds = setOf("HFg01oJ52z7ZE4iK7nEhs7FuZqz7L5", "48VERxCcAz824mJ2BuGPPsTwHOPw1k",
+        "9nuMbuiDhSlkptLZlWefQZtz9yBTq9", "vqeill1tcTURkq38TtN1PKXdNy0S0q", "PBlAVRTRNGJgVC1P2edZOCaQZnh9Jk")
+        .map { "$base$it.png" }.toSet()
+    val slices = setOf("GhKXIUw7OgGsUiv59MQQ4KbR3O7b3r", "1WyFYgDi43l82aXDfgzX1YhjPcGRRA",
+        "AyEsbN1ekLX11Gb5dPzVvri8OcMZqy", "BW3aqERcMVSV8xwu0OygCHHbCRj5tU",
+        "y1R40RUtZlZMFopCW7K2uJVaU14r0s", "Odvl8iC0GMt5kDhHO934zZ5zbXGN18")
+        .map { "$base$it.png" }.toSet()
+    fun path(value: String): String? = runCatching { URI(value) }.getOrNull()
+        ?.takeIf { it.host.equals("img.markastorage.com", ignoreCase = true) }?.path
+    for (image in document.select("img[src]").filter { path(it.attr("src")) == price }) {
+        val card = image.parents().firstOrNull { parent ->
+            parent.tagName() == "table" && parent.select("td[background]")
+                .mapNotNull { path(it.attr("background")) }.toSet().containsAll(backgrounds)
+        } ?: continue
+        val assets = card.select("td[background],img[src]").filter {
+            path(it.attr("background")) in backgrounds || path(it.attr("src")) in slices
+        }
+        for (asset in assets) {
+            asset.parents().firstOrNull { it.tagName() == "tr" &&
+                (it.parent() == card || it.parent()?.parent() == card) }
+                ?.attr("data-bondmail-preserve-artwork", "getblock-offer")
+        }
+        // Keep copy readable when a sliced background is unavailable, without painting
+        // blue behind the transparent outer corners of the original PNGs.
+        card.select("td[background]").filter { path(it.attr("background")) in backgrounds }.forEach {
+            it.attr("style", it.attr("style") + ";background-color:#266ef1!important;")
+            if (path(it.attr("background")) == base + "PBlAVRTRNGJgVC1P2edZOCaQZnh9Jk.png")
+                it.attr("data-bondmail-artwork-metrics", "")
+        }
+        card.select("[data-bondmail-preserve-artwork] span")
+            .filter { it.text().matches(Regex("\\d[\\d.,]*[KMB%]?", RegexOption.IGNORE_CASE)) }
+            .forEach { it.attr("data-bondmail-artwork-value", "") }
+    }
+}
+
 /** Verified OKX/ZA assets are opaque single-color tiles, not artwork.
  * Keep their authored background-color so the normal night palette can adapt the whole panel.
  */

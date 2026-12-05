@@ -80,7 +80,9 @@ internal val MAIL_DARK_MODE_SCRIPT = """
         }
         return end;
       };
-      const mediaStyles=[...root.querySelectorAll(media)].filter(el=>!el.parentElement.closest('svg,picture')).map(el=>{
+      const preservedArtwork='[data-bondmail-preserve-artwork]';
+      const mediaStyles=[...root.querySelectorAll(media)].filter(el=>!el.parentElement.closest('svg,picture') &&
+        !el.closest(preservedArtwork)).map(el=>{
         const layers=[];
         for(let p=el;p && p!==root;p=p.parentElement) layers.push(parse(getComputedStyle(p).backgroundColor)||[0,0,0,0]);
         let bg=[245,245,245,1];
@@ -102,6 +104,14 @@ internal val MAIL_DARK_MODE_SCRIPT = """
       const state=new Map();
       for(const item of entries) {
         const {el}=item;
+        // Verified sliced artwork and its live copy form one original composition.
+        // Recoloring individual cells, images or buttons creates visible seams.
+        if(el.closest(preservedArtwork)) {
+          set(el,'color-scheme','only light');
+          // Freeze the authored ink before the surrounding dark body changes inherited fill.
+          if(item.fg) { set(el,'color',css(item.fg));set(el,'-webkit-text-fill-color',css(item.fg)); }
+          continue;
+        }
         const parent=state.get(el.parentElement)||{bg:canvas,hidden:false,image:false};
         const hidden=parent.hidden || item.display==='none' || item.visibility!=='visible' ||
           item.opacity===0 || item.clipped;

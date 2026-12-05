@@ -282,6 +282,10 @@ internal object MailWebViewCache {
         // lazy-loading JavaScript, so promote those safe URL attributes before rendering.
         normalizeImageSources(document)
         removeExplicitTrackingPixels(document)
+        if (header.displayMode == MailDisplayMode.AUTO &&
+            (senderDomain == "getblock.io" || senderDomain.endsWith(".getblock.io"))) {
+            preserveGetblockOfferArtwork(document)
+        }
         if (appleSender) {
             replaceAppleBrandLogo(document)
         }
@@ -968,6 +972,17 @@ internal object MailWebViewCache {
               body.bondmail-dark-mode #bondmail-message-body{
                 background:#121214!important;color:#e8eaed!important;color-scheme:only light!important;
                 filter:none!important
+              }
+              #bondmail-message-body tr[data-bondmail-preserve-artwork] *{
+                overflow-wrap:normal!important;word-break:normal!important
+              }
+              #bondmail-message-body [data-bondmail-preserve-artwork] [data-bondmail-artwork-value]{
+                white-space:nowrap!important;overflow-wrap:normal!important;word-break:normal!important
+              }
+              @media(max-width:480px){
+                #bondmail-message-body td[data-bondmail-artwork-metrics]{
+                  padding-left:12px!important;padding-right:12px!important
+                }
               }
               body.bondmail-apple-mail svg.bondmail-apple-brand-logo{
                 display:block!important;width:24px!important;height:29px!important;

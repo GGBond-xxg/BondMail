@@ -27,6 +27,53 @@ import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.atomic.AtomicInteger
 
 class MailDarkModeTest {
+    @Test fun slicedOfferPreservesOriginalPaletteAndTypographyInNightMode() = runBlocking {
+        val base = "https://img.markastorage.com/46ab3bd5/"
+        val backgrounds = listOf("HFg01oJ52z7ZE4iK7nEhs7FuZqz7L5", "48VERxCcAz824mJ2BuGPPsTwHOPw1k",
+            "9nuMbuiDhSlkptLZlWefQZtz9yBTq9", "vqeill1tcTURkq38TtN1PKXdNy0S0q", "PBlAVRTRNGJgVC1P2edZOCaQZnh9Jk")
+        val html = """
+            <table width='100%'><tr><td id='caption-cell' background='${base}${backgrounds[0]}.png'>
+              <p id='caption' style='color:white;font-size:20px'>Offer for you</p>
+              <a id='buy' href='https://example.invalid' style='display:block;background:white;color:#1e1e1f'>Buy Now</a>
+              <span id='metric' style='color:white;font-size:32px'>50M</span>
+            </td></tr>
+            ${backgrounds.drop(1).joinToString("") { "<tr><td background='$base$it.png' style='color:white'>Offer detail</td></tr>" }}
+            <tr><td><img id='price' width='100' src='${base}AyEsbN1ekLX11Gb5dPzVvri8OcMZqy.png'></td></tr>
+            <tr><td id='ordinary' style='background:white;color:black'>Ordinary body still follows night mode</td></tr>
+            </table>
+        """.trimIndent()
+        val snapshot = """
+            return [['caption-cell','caption','buy','metric','price'].map(id=>{
+              const e=document.getElementById(id),s=getComputedStyle(e),r=e.getBoundingClientRect();
+              return [s.color,s.webkitTextFillColor,s.backgroundColor,s.backgroundImage,s.fontSize,s.lineHeight,s.filter,r.width,r.height];
+            })];
+        """.trimIndent()
+        for (night in listOf(false, true)) render(prepare(html, night, sender="hello@getblock.io"), 320) { view ->
+            val before = evaluate(view, snapshot)
+            adapt(view)
+            assertEquals("Preserve the complete original composition, including its white button", before.toString(), evaluate(view, snapshot).toString())
+            val result = evaluate(view, """
+                return [document.querySelectorAll('[data-bondmail-preserve-artwork]').length,
+                  document.querySelectorAll('[data-bondmail-preserve-artwork] [data-bondmail-dark-text]').length,
+                  document.getElementById('ordinary').closest('[data-bondmail-preserve-artwork]')===null,
+                  getComputedStyle(document.getElementById('ordinary')).backgroundColor,
+                  getComputedStyle(document.getElementById('metric')).whiteSpace,
+                  getComputedStyle(document.getElementById('caption')).overflowWrap,
+                  getComputedStyle(document.getElementById('caption')).wordBreak];
+            """.trimIndent())
+            assertEquals(6, result.getInt(0))
+            assertEquals("No dark strips inside the blue composition", 0, result.getInt(1))
+            assertTrue("Preservation must stop before ordinary body rows", result.getBoolean(2))
+            assertEquals("nowrap", result.getString(4))
+            assertEquals("normal", result.getString(5))
+            assertEquals("normal", result.getString(6))
+            if (night) {
+                assertEquals("rgb(18, 18, 20)", result.getString(3))
+                assertEquals(0, evaluate(view, fullAudit).getJSONArray(0).length())
+            }
+        }
+    }
+
     @Test fun removingIllustrationPaperPreservesInternalWhiteDetailsAndColors() = runBlocking {
         val bitmap=android.graphics.Bitmap.createBitmap(320,160,android.graphics.Bitmap.Config.ARGB_8888)
         bitmap.eraseColor(android.graphics.Color.WHITE)
@@ -56,6 +103,8 @@ class MailDarkModeTest {
     @Test fun previewCachedMailWhenExplicitlyRequested() {
         val ids = InstrumentationRegistry.getArguments().getString("previewMailIds")?.split(',').orEmpty()
         org.junit.Assume.assumeTrue(ids.isNotEmpty())
+        val displayMode = InstrumentationRegistry.getArguments().getString("previewDisplayMode")
+            ?.let { MailDisplayMode.valueOf(it) } ?: MailDisplayMode.AUTO
         data class Sample(val id: String, val html: String, val subject: String, val sender: String, val name: String)
         val samples = android.database.sqlite.SQLiteDatabase.openDatabase(
             instrumentation.targetContext.getDatabasePath("bond_mail.db").path, null,
@@ -80,7 +129,7 @@ class MailDarkModeTest {
             assertTrue(installed)
             scenario.onActivity { activity -> activity.setContent {
                 val sample = selected.value
-                val header = MailWebHeader(subject=sample.subject,senderName=sample.name,senderAddress=sample.sender,
+                val header = MailWebHeader(displayMode=displayMode,subject=sample.subject,senderName=sample.name,senderAddress=sample.sender,
                     recipient="",dateLabel="",avatarText=sample.name.take(1))
                 BondMailTheme(AppSettings(themeMode=ThemeMode.DARK)) { JsonStringsProvider("en") {
                     MailHtmlView(cacheKey="visual-audit-${sample.id}",html=sample.html,header=header,
@@ -99,7 +148,8 @@ class MailDarkModeTest {
                 assertTrue("Preview must load",ready.get()>0 && (index==0 || ready.get()>before))
                 instrumentation.waitForIdleSync();Thread.sleep(500)
                 val view=active.get()!!
-                for ((position,fraction) in listOf("top" to 0f,"middle" to .5f,"bottom" to 1f)) {
+                Thread.sleep(1200)
+                for ((position,fraction) in listOf("top" to 0f,"card" to .12f,"middle" to .5f,"bottom" to 1f)) {
                     instrumentation.runOnMainSync { view.scrollTo(0,((view.contentHeight*view.scale-view.height).coerceAtLeast(0f)*fraction).toInt()) }
                     instrumentation.waitForIdleSync();Thread.sleep(350)
                     val bitmap=instrumentation.uiAutomation.takeScreenshot()
