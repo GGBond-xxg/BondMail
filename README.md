@@ -5,9 +5,9 @@ IMAP/SMTP、OAuth、后台同步，以及 Material 3 / MIUIX / Liquid Glass 三�
 
 ## 下载
 
-- 当前源码：`1.6.5.16` · [更新说明](docs/CHANGELOG_v1.6.5.16.md)
-- 最新发布：[BondMail v1.6.5.16](https://github.com/GGBond-xxg/BondMail/releases/tag/v1.6.5.16)
-- 安装包：[BondMail-v1.6.5.16.apk](https://github.com/GGBond-xxg/BondMail/releases/download/v1.6.5.16/BondMail-v1.6.5.16.apk)
+- 当前源码：`1.6.5.17` · [更新说明](docs/CHANGELOG_v1.6.5.17.md)
+- 最新发布：[BondMail v1.6.5.17](https://github.com/GGBond-xxg/BondMail/releases/tag/v1.6.5.17)
+- 安装包：[BondMail-v1.6.5.17.apk](https://github.com/GGBond-xxg/BondMail/releases/download/v1.6.5.17/BondMail-v1.6.5.17.apk)
 - 最低系统：Android 8.0（API 26）
 
 APK 的 SHA-256、版本代码和历史安装包见 [GitHub Releases](https://github.com/GGBond-xxg/BondMail/releases)。
@@ -101,6 +101,8 @@ Gmail 和 Microsoft 登录需要各自平台的 OAuth 公共客户端配置。�
 app/src/main/assets/oauth/gmail.json
 app/src/main/assets/oauth/outlook.json
 ```
+
+项目已内置默认配置，首次安装可直接开始 Google / Microsoft 授权。需要替换时，在添加邮箱页面展开“自定义 API 配置”导入自己的 JSON；也可点击“恢复内置配置”切回默认。自定义配置优先，更新 APK 不会覆盖它。实际登录仍需匹配 APK 包名、签名及服务商后台授权状态。
 
 控制台配置、签名指纹和回调 URI 说明见
 [docs/README_OAUTH.md](docs/README_OAUTH.md)。不要把客户端密钥、服务账户文件或发布

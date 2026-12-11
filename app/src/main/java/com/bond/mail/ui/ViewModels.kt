@@ -590,6 +590,26 @@ class AddAccountViewModel(
         }
     }
 
+    fun restoreDefaultOAuthConfiguration(): Boolean {
+        if (busy.value) return false
+        return runCatching {
+            container.oauth.restoreDefaultClientConfiguration(selectedProvider.value.id)
+        }.fold(
+            onSuccess = { info ->
+                oauthConfiguration.value = info
+                oauthConfigurationError.value = null
+                error.value = null
+                true
+            },
+            onFailure = {
+                val failure = UiFailure("error_oauth_config_restore")
+                oauthConfigurationError.value = failure
+                error.value = failure
+                false
+            },
+        )
+    }
+
     fun reportOAuthConfigurationReadFailure() {
         oauthConfigurationError.value = UiFailure("error_oauth_config_read")
     }

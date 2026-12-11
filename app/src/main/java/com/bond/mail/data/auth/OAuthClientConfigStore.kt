@@ -8,6 +8,7 @@ data class OAuthClientConfigurationInfo(
     val configured: Boolean,
     val clientIdHint: String = "",
     val errorKey: String? = null,
+    val usesCustomConfiguration: Boolean = false,
 )
 
 /**
@@ -30,10 +31,12 @@ class OAuthClientConfigStore(context: Context) {
         OAuthClientConfigurationInfo(
             configured = true,
             clientIdHint = clientId.toSafeHint(),
+            usesCustomConfiguration = configurationFile(providerId).isFile,
         )
     }.getOrElse { failure ->
         OAuthClientConfigurationInfo(
             configured = false,
+            usesCustomConfiguration = configurationFile(providerId).isFile,
             errorKey = if (configurationFile(providerId).isFile) {
                 failure.configurationErrorKey(providerId)
             } else {
@@ -68,6 +71,21 @@ class OAuthClientConfigStore(context: Context) {
         return section.optString("client_id").trim()
             .takeIf { it.endsWith(".apps.googleusercontent.com") }
             ?: throw OAuthConfigurationException("google_client_required")
+    }
+
+    /** Remove only the imported client metadata; mailbox data and grants are retained. */
+    fun restoreDefault(providerId: String): OAuthClientConfigurationInfo {
+        // Check the fallback before removing a potentially usable override.
+        when (providerId) {
+            "gmail" -> validateGoogle(bundledJson(GOOGLE_CONFIG_ASSET))
+            "outlook", "m365" -> validateMicrosoft(bundledJson(MICROSOFT_CONFIG_ASSET))
+            else -> throw OAuthConfigurationException("Unsupported OAuth provider: $providerId")
+        }
+        val customFile = configurationFile(providerId)
+        if (customFile.exists() && !customFile.delete()) {
+            throw OAuthConfigurationException("Could not restore bundled OAuth client configuration")
+        }
+        return info(providerId)
     }
 
     /** Web clients request a server auth code; Android/installed clients stay fully on-device. */

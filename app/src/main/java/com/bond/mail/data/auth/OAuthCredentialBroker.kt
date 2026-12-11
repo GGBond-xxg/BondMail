@@ -32,6 +32,14 @@ class OAuthCredentialBroker(context: Context) {
         forceLogin: Boolean = false,
     ): OAuthGrant = microsoft.authorize(activity, providerId, loginHint, forceLogin)
 
+    fun restoreDefaultClientConfiguration(providerId: String): OAuthClientConfigurationInfo {
+        val info = configurations.restoreDefault(providerId)
+        if (providerId == "outlook" || providerId == "m365") {
+            microsoft.configurationChanged()
+        }
+        return info
+    }
+
     suspend fun beginGoogleAuthorization(
         activity: Activity,
         accountEmail: String? = null,

@@ -371,6 +371,20 @@ fun AccountCredentialsScreen(
                     HorizontalDivider()
                 }
 
+                if (oauthConfiguration.configured) {
+                    item {
+                        Text(
+                            tr(if (oauthConfiguration.usesCustomConfiguration) {
+                                "oauth_api_using_custom"
+                            } else {
+                                "oauth_api_using_builtin"
+                            }),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+
                 item {
                     BondTextAction(
                         text = if (apiConfigurationExpanded) {
@@ -441,6 +455,19 @@ fun AccountCredentialsScreen(
                                     modifier = Modifier.weight(1f),
                                 ) {
                                     Text(tr("oauth_api_save"))
+                                }
+                            }
+                            if (oauthConfiguration.usesCustomConfiguration) {
+                                BondSecondaryButton(
+                                    onClick = {
+                                        if (viewModel.restoreDefaultOAuthConfiguration()) {
+                                            apiJson = ""
+                                        }
+                                    },
+                                    enabled = !busy,
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Text(tr("oauth_api_restore_default"))
                                 }
                             }
                         }
