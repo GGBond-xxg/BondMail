@@ -99,4 +99,3 @@ internal fun RowScope.M3BottomDockParts(
             contentAlignment = Alignment.Center) { trailingIcon(lerp(palette.onPrimary, palette.onError, 1f - indicatorAlpha)) }
     }
 }
-

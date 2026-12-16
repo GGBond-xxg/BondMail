@@ -8,3 +8,5 @@
 - 保留系统导航栏安全区、48dp 导航点击高度、选中动画及无障碍描述；点击反馈裁切在圆角内。
 
 版本：`1.6.6`（versionCode `246`）。安装包沿用上一版签名，可直接覆盖更新并保留数据。
+
+验证：优化构建和发布关键 Lint 检查通过；真机 `M3BottomDockTest`、`SharedBottomDockTest` 共 2 项测试通过，覆盖浅/深色轮廓与间距、快速点击/取消、三主题主界面与邮件详情共用布局、回复/转发/分享/删除回调。完整 `lintPerformance` 仍被原有 `JsonI18n.kt:75` 的 `NonObservableLocale` 错误阻止。
