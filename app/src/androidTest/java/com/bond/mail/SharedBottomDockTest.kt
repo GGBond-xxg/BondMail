@@ -16,6 +16,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.Configurator
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import com.bond.mail.data.settings.AppSettings
@@ -26,10 +27,26 @@ import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import org.junit.Assert.*
 import org.junit.Test
+import org.junit.Before
+import org.junit.After
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class SharedBottomDockTest {
+    private var previousIdleTimeout = 0L
+
+    @Before fun configureIdleTimeout() {
+        val config = Configurator.getInstance()
+        previousIdleTimeout = config.waitForIdleTimeout
+        // Animated docks emit accessibility events continuously; state checks below
+        // already wait explicitly for the labels and transition to settle.
+        config.waitForIdleTimeout = 500
+    }
+
+    @After fun restoreIdleTimeout() {
+        Configurator.getInstance().waitForIdleTimeout = previousIdleTimeout
+    }
+
     @Test fun mainAndReaderKeepOneLayoutAndUseCurrentActionsInEveryStyle() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val device = UiDevice.getInstance(instrumentation)

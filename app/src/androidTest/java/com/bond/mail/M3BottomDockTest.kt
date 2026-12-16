@@ -28,8 +28,8 @@ import org.junit.runner.RunWith
 import kotlin.math.roundToInt
 
 @RunWith(AndroidJUnit4::class)
-class M3SplitDockTest {
-    @Test fun halvesStayIndependentAndRestoreAfterQuickTapsAndCancellation() {
+class M3BottomDockTest {
+    @Test fun capsuleAndCircleKeepTheirShapeAndHandleTapsAndCancellation() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val automation = instrumentation.uiAutomation
         val resolver = instrumentation.targetContext.contentResolver
@@ -80,7 +80,7 @@ class M3SplitDockTest {
                     val right = bounds.right - 12 * density
                     val top = bounds.top + 10 * density
                     val joinRight = right - 52 * density
-                    val joinLeft = joinRight - 2 * density
+                    val joinLeft = joinRight - 10 * density
                     val centerY = top + 26 * density
                     val navX = (left + joinLeft) / 2
                     val actionX = right - 26 * density
@@ -88,6 +88,7 @@ class M3SplitDockTest {
                         (if (isLeft) joinLeft - inset * density else joinRight + inset * density).roundToInt(),
                         (top + inset * density).roundToInt())
                     val rest = shot()
+                    java.io.File(instrumentation.targetContext.getExternalFilesDir(null), "m3-dock-${theme.name}.png").outputStream().use { rest.compress(Bitmap.CompressFormat.PNG, 100, it) }
                     // The gap is the actual page background for the entire visible height.
                     for (y in 1..51) assertEquals(android.graphics.Color.MAGENTA,
                         rest.getPixel(((joinLeft + joinRight) / 2).roundToInt(), (top + y * density).roundToInt()))
@@ -97,12 +98,10 @@ class M3SplitDockTest {
                         touch(MotionEvent.ACTION_DOWN, x, centerY)
                         settle(350)
                         val pressed = shot()
-                        assertNotEquals("Pressed half must round its joining corner ($theme/$isLeft)", corner(rest, isLeft), corner(pressed, isLeft))
+                        assertEquals("Rounded outside corner stays clear ($theme/$isLeft)", android.graphics.Color.MAGENTA, corner(rest, isLeft))
+                        assertEquals("Press preserves the capsule/circle outline", corner(rest, isLeft), corner(pressed, isLeft))
                         assertEquals("Other half must stay still", corner(rest, !isLeft), corner(pressed, !isLeft))
                         assertEquals("Pressed half must not become circular", corner(rest, isLeft, 6f), corner(pressed, isLeft, 6f))
-                        // Neither the selected background nor the untouched interior gains a press tint.
-                        assertEquals(rest.getPixel(x.roundToInt(), (top + 8 * density).roundToInt()),
-                            pressed.getPixel(x.roundToInt(), (top + 8 * density).roundToInt()))
                         touch(MotionEvent.ACTION_CANCEL, x, centerY)
                         settle()
                         val cancelled = shot()

@@ -100,10 +100,10 @@ internal fun AppBottomDock(
         modifier.widthIn(max = BottomDockDefaults.MaxWidth).navigationBarsPadding()
             .padding(BottomDockDefaults.OuterPadding).fillMaxWidth().glassDockGestureBoundary(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(if (material) M3SplitDockDefaults.Gap else 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (material) M3BottomDockDefaults.Gap else 10.dp),
     ) {
         if (material) {
-            M3SplitDockParts(
+            M3BottomDockParts(
                 selectedTab = selectedTab,
                 readerMode = readerMode,
                 indicatorAlpha = indicatorAlpha,
