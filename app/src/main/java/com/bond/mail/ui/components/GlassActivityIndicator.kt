@@ -12,6 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.progressBarRangeInfo
@@ -25,6 +26,7 @@ internal fun GlassActivityIndicator(
     modifier: Modifier = Modifier,
     spinning: Boolean = true,
     pullProgress: Float = 1f,
+    color: Color = mailLoadingIndicatorColor(),
 ) {
     val progress = pullProgress.coerceIn(0f, 1f)
     val phase = if (spinning && bondMotionEnabled()) {
@@ -36,7 +38,6 @@ internal fun GlassActivityIndicator(
         )
         frame.toInt() % 8
     } else 0
-    val color = mailLoadingIndicatorColor()
     Canvas(modifier.size(28.dp).semantics {
         progressBarRangeInfo = if (spinning) ProgressBarRangeInfo.Indeterminate
         else ProgressBarRangeInfo(progress, 0f..1f)

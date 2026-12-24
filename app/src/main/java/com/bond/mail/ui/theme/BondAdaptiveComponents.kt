@@ -246,7 +246,7 @@ fun BondPopupMenu(
 }
 
 /** Text-only actions used by sheets and confirmation dialogs. */
-private val LocalBondDialogAction = staticCompositionLocalOf { false }
+internal val LocalBondDialogAction = staticCompositionLocalOf { false }
 
 /**
  * Keeps three dialog actions on one even row while their natural widths fit. If translated labels
@@ -346,13 +346,13 @@ fun BondTextAction(
 ) {
     when (LocalUiStyle.current) {
         UiStyle.LIQUID_GLASS -> GlassButton(
-            onClick, if (LocalGlassDialogAction.current) modifier.fillMaxWidth() else modifier,
+            onClick, modifier.bondDialogActionSize(),
             enabled, primary = primary, destructive = destructive,
         ) { Text(text, style = MaterialTheme.typography.labelLarge,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
         UiStyle.MATERIAL3 -> TextButton(
             onClick = onClick,
-            modifier = modifier,
+            modifier = modifier.bondDialogActionSize(),
             enabled = enabled,
         ) {
             Text(
@@ -365,11 +365,7 @@ fun BondTextAction(
         UiStyle.MIUIX -> MiuixTextButton(
             text = text,
             onClick = onClick,
-            modifier = if (LocalBondDialogAction.current) {
-                modifier.fillMaxWidth().heightIn(min = 58.dp)
-            } else {
-                modifier
-            },
+            modifier = modifier.bondDialogActionSize(),
             enabled = enabled,
             colors = if (destructive) {
                 top.yukonga.miuix.kmp.basic.ButtonDefaults.textButtonColors(
@@ -547,18 +543,22 @@ fun BondAlertDialog(
     confirmButton: @Composable () -> Unit,
     dismissButton: @Composable (() -> Unit)? = null,
     neutralButton: @Composable (() -> Unit)? = null,
+    equalWidthActions: Boolean = false,
 ) {
     when (LocalUiStyle.current) {
-        UiStyle.LIQUID_GLASS -> GlassAlertDialog(onDismissRequest, title, text, confirmButton, dismissButton, neutralButton)
+        UiStyle.LIQUID_GLASS -> GlassAlertDialog(onDismissRequest, title, text, confirmButton, dismissButton, neutralButton, equalWidthActions)
         UiStyle.MATERIAL3 -> {
             val materialDismissButton = dismissButton
             val materialNeutralButton = neutralButton
+            val pairedActions = equalWidthActions && materialDismissButton != null && materialNeutralButton == null
             val hasThreeActions = materialDismissButton != null && materialNeutralButton != null
             AlertDialog(
                 onDismissRequest = onDismissRequest,
                 title = title,
                 text = text,
-                confirmButton = if (hasThreeActions) {
+                confirmButton = if (pairedActions) {
+                    ({ BondEqualDialogActions({ materialDismissButton?.invoke() }, confirmButton) })
+                } else if (hasThreeActions) {
                     ({
                         BondThreeActionLayout(
                             first = { materialDismissButton?.invoke() },
@@ -571,7 +571,7 @@ fun BondAlertDialog(
                 } else {
                     confirmButton
                 },
-                dismissButton = if (hasThreeActions) {
+                dismissButton = if (hasThreeActions || pairedActions) {
                     null
                 } else if (materialDismissButton != null || materialNeutralButton != null) {
                     ({
@@ -663,6 +663,18 @@ fun BondAlertDialog(
                     }
                 }
             }
+        }
+    }
+}
+
+/** Keep paired form actions equal across all theme adapters. */
+@Composable
+internal fun BondEqualDialogActions(dismiss: @Composable () -> Unit, confirm: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalBondDialogAction provides true) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { dismiss() }
+            Box(Modifier.weight(1f)) { confirm() }
         }
     }
 }

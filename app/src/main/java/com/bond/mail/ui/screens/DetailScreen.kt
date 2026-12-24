@@ -1089,11 +1089,10 @@ internal fun MessageTranslationActions(translation: InlineMailTranslationState, 
     zoomResetAction: (@Composable () -> Unit)? = null,
     attachmentAction: (@Composable () -> Unit)? = null) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (translation.busy || translation.error != null) Box(modifier =
+        if (translation.busy) Box(modifier =
             if (LocalUiStyle.current == UiStyle.LIQUID_GLASS) Modifier.glassSurface(shape = RoundedCornerShape(20.dp), prominent = true)
             else Modifier.background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(20.dp))) {
-            Text(if (translation.busy) tr("translation_working") + " ${translation.progress.first}/${translation.progress.second}"
-                else tr(translation.error!!), modifier = Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall,
+            Text(tr("translation_working") + " ${translation.progress.first}/${translation.progress.second}", modifier = Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurface)
         }
         // Keep optional image loading and zoom reset together above the main actions.

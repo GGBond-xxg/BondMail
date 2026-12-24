@@ -3,7 +3,6 @@ package com.bond.mail.ui.screens
 import com.bond.mail.ui.theme.BondDialogHost
 import com.bond.mail.ui.theme.BondTopChrome
 import androidx.activity.compose.BackHandler
-import top.yukonga.miuix.kmp.utils.overScrollVertical
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animate
@@ -468,7 +467,6 @@ fun HomeScreen(
                     state = listState,
                     overscrollEffect = null,
                     modifier = Modifier
-                        .then(if (miuixLayout) Modifier.overScrollVertical() else Modifier)
                         .then(if (chromeBackdropEnabled) Modifier.layerBackdrop(glassBackdrop).background(MaterialTheme.bondSurfaces.page) else Modifier)
                         .fillMaxSize()
                         .pointerInput(Unit) {
@@ -1081,34 +1079,12 @@ internal fun ElasticRefreshContainer(
     indicatorContentInset: Dp = 0.dp,
     content: @Composable () -> Unit,
 ) {
-    if (LocalUiStyle.current == UiStyle.MIUIX && enabled) {
-        val refreshState = top.yukonga.miuix.kmp.basic.rememberPullToRefreshState()
-        val circleSize = top.yukonga.miuix.kmp.basic.PullToRefreshDefaults.circleSize
-        // Miuix 0.9.5's header reserves circleSize + 36dp even with empty text;
-        // its ring is drawn at circleSize / 1.8. Recenter that ring within the
-        // whole gap. Beyond the threshold, header and ring stretch equally.
-        val indicatorShift = ((circleSize + 36.dp) * refreshState.visualProgress / 2f -
-            circleSize / 1.8f + indicatorContentInset / 2f).coerceAtLeast(0.dp)
-        top.yukonga.miuix.kmp.basic.PullToRefresh(
-            isRefreshing = refreshing,
-            onRefresh = onRefresh,
-            modifier = modifier,
-            pullToRefreshState = refreshState,
-            contentPadding = PaddingValues(top = indicatorTop + indicatorShift),
-            color = com.bond.mail.ui.components.mailLoadingIndicatorColor(),
-            refreshTexts = listOf("", "", "", ""),
-            content = {
-                // The header is offset below our fixed app bar, into the list's top padding.
-                // Draw the opaque list behind it so that padding cannot cover the indicator.
-                Box(Modifier.zIndex(-1f)) { content() }
-            },
-        )
-        return
-    }
+    // Miuix 0.9.5's native refresh container consumes every scroll while refreshing.
+    // Own the gesture here for all themes so a slow sync never locks the mailbox;
+    // MailRefreshIndicator still renders each theme's own activity indicator.
     val density = LocalDensity.current
     val haptics = LocalHapticFeedback.current
     val motionEnabled = bondMotionEnabled()
-    val glassLayout = LocalUiStyle.current == UiStyle.LIQUID_GLASS
     val triggerPx = with(density) { 80.dp.toPx() }
     val maximumPx = with(density) { 128.dp.toPx() }
     val refreshHoldPx = with(density) { 56.dp.toPx() }
@@ -1154,7 +1130,7 @@ internal fun ElasticRefreshContainer(
         }
     }
 
-    val nestedScrollConnection = remember(triggerPx, maximumPx, refreshHoldPx, motionEnabled, glassLayout) {
+    val nestedScrollConnection = remember(triggerPx, maximumPx, refreshHoldPx, motionEnabled) {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
                 if (!latestEnabled) return Offset.Zero
@@ -1247,13 +1223,7 @@ internal fun ElasticRefreshContainer(
                         alpha = (pullOffsetPx / with(density) { 28.dp.toPx() }).coerceIn(0f, 1f)
                     }
                     .semantics { if (refreshing) contentDescription = refreshDescription }
-            if (glassLayout) {
-                com.bond.mail.ui.components.GlassActivityIndicator(
-                    spinning = spinning, pullProgress = progress, modifier = indicatorModifier,
-                )
-            } else {
-                MailRefreshIndicator(spinning, progress, indicatorModifier)
-            }
+            MailRefreshIndicator(spinning, progress, indicatorModifier)
         }
     }
 }

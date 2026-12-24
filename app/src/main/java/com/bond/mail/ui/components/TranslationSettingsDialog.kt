@@ -6,6 +6,7 @@ import com.bond.mail.ui.theme.BondAlertDialog as AlertDialog
 import com.bond.mail.ui.theme.BondIconButton as IconButton
 import com.bond.mail.ui.theme.BondSwitch as Switch
 
+import com.bond.mail.ui.theme.BondButtonLabel
 import com.bond.mail.ui.theme.BondSecondaryButton
 
 import androidx.compose.foundation.layout.*
@@ -41,7 +42,9 @@ internal fun TranslationSettingsDialog(initialProvider: TranslationProvider? = n
     var testJob by remember { mutableStateOf<Job?>(null) }
     DisposableEffect(Unit) { onDispose { testJob?.cancel() } }
     var error by remember { mutableStateOf(false) }
-    AlertDialog(onDismissRequest = onDismiss,
+    BondTransientMessage(testResult?.let { tr(it) }) { testResult = null }
+    BondTransientMessage(if (error) tr("translation_save_failed") else null) { error = false }
+    AlertDialog(onDismissRequest = onDismiss, equalWidthActions = true,
         title = { Text(tr("translation_settings")) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -63,7 +66,7 @@ internal fun TranslationSettingsDialog(initialProvider: TranslationProvider? = n
                     onValueChange = { region = it }, label = { Text(tr("translation_region")) },
                     singleLine = true, modifier = Modifier.fillMaxWidth())
                 Text(tr("translation_test_note"), style = MaterialTheme.typography.bodySmall)
-                TextButton(enabled = !testing && secret.isNotBlank() && (!provider.needsId || id.isNotBlank()), onClick = {
+                TextButton(modifier = Modifier.fillMaxWidth(), enabled = !testing && secret.isNotBlank() && (!provider.needsId || id.isNotBlank()), onClick = {
                     val selected = provider
                     val credentials = TranslationCredentials(id.trim(), secret.trim(), region.trim())
                     testing = true; testResult = null
@@ -77,10 +80,8 @@ internal fun TranslationSettingsDialog(initialProvider: TranslationProvider? = n
                         } catch (_: Exception) { testResult = "translation_network"
                         } finally { testing = false }
                     }
-                }) { Text(tr(if (testing) "translation_working" else "translation_test")) }
-                testResult?.let { Text(tr(it)) }
-                if (error) Text(tr("translation_save_failed"), color = MaterialTheme.colorScheme.error)
-                TextButton(onClick = { store.delete(provider.credentialKey()); id = ""; secret = ""; region = "" }) {
+                }) { BondButtonLabel(tr("translation_test"), busy = testing) }
+                TextButton(modifier = Modifier.fillMaxWidth(), enabled = !testing, onClick = { store.delete(provider.credentialKey()); id = ""; secret = ""; region = "" }) {
                     Text(tr("translation_remove_key"))
                 }
             }

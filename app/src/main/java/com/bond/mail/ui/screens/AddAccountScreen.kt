@@ -46,7 +46,7 @@ import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import com.bond.mail.ui.theme.BondCircularProgressIndicator as CircularProgressIndicator
+import com.bond.mail.ui.theme.BondButtonLabel
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import com.bond.mail.ui.theme.BondIcon as Icon
@@ -339,23 +339,10 @@ fun AccountCredentialsScreen(
                             .height(54.dp),
                         shape = RoundedCornerShape(27.dp),
                     ) {
-                        if (busy) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(22.dp),
-                                strokeWidth = 2.5.dp,
-                                color = MaterialTheme.colorScheme.onPrimary,
-                            )
-                            Spacer(Modifier.width(10.dp))
-                            Text(tr("oauth_connecting"))
-                        } else {
-                            Text(
-                                if (provider.id == "gmail") {
-                                    tr("continue_with_google")
-                                } else {
-                                    tr("continue_with_microsoft")
-                                },
-                            )
-                        }
+                        BondButtonLabel(
+                            tr(if (provider.id == "gmail") "continue_with_google" else "continue_with_microsoft"),
+                            busy = busy, busyDescription = tr("oauth_connecting"),
+                        )
                     }
                 }
 
@@ -681,17 +668,7 @@ fun AccountCredentialsScreen(
                             .height(54.dp),
                         shape = RoundedCornerShape(27.dp),
                     ) {
-                        if (busy) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(22.dp),
-                                strokeWidth = 2.5.dp,
-                                color = MaterialTheme.colorScheme.onPrimary,
-                            )
-                            Spacer(Modifier.width(10.dp))
-                            Text(tr("connecting"))
-                        } else {
-                            Text(tr("connect_and_save"))
-                        }
+                        BondButtonLabel(tr("connect_and_save"), busy = busy, busyDescription = tr("connecting"))
                     }
                 }
             }

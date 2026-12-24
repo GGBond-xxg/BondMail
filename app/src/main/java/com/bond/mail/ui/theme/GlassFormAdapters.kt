@@ -96,14 +96,14 @@ internal fun BondFormField(value: String, onValueChange: (String) -> Unit,
 internal fun BondFormAction(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
     content: @Composable RowScope.() -> Unit) {
     if (LocalUiStyle.current == UiStyle.LIQUID_GLASS) GlassButton(onClick,
-        if (LocalGlassDialogAction.current) modifier.fillMaxWidth() else modifier,
+        modifier.bondDialogActionSize(),
         enabled = enabled, contentColor = MaterialTheme.colorScheme.primary, content = content)
     else if (LocalUiStyle.current == UiStyle.MIUIX) {
-        top.yukonga.miuix.kmp.basic.Button(onClick, modifier, enabled = enabled,
+        top.yukonga.miuix.kmp.basic.Button(onClick, modifier.bondDialogActionSize(), enabled = enabled,
             insideMargin = PaddingValues(horizontal = 16.dp, vertical = 10.dp)) {
             CompositionLocalProvider(LocalContentColor provides top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.onSurface) { content() }
         }
-    } else TextButton(onClick, modifier, enabled = enabled, content = content)
+    } else TextButton(onClick, modifier.bondDialogActionSize(), enabled = enabled, content = content)
 }
 
 

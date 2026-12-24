@@ -90,6 +90,7 @@ private fun AiSettingsContent(credentialStore: CredentialStore?, onSaved: () -> 
             else throw AiFailure("translation_save_failed")
         }, onDismiss = { editorOpen = false })
     }
+    BondTransientMessage(error?.let { tr(it) }) { error = null }
     val skillsPressResetter = rememberBondPressResetter()
     AiSettingsPage(tr("ai_settings"), onBack, dialog = false, footer = {
         key(skillsPressResetter.epoch) {
@@ -112,15 +113,14 @@ private fun AiSettingsContent(credentialStore: CredentialStore?, onSaved: () -> 
                     Text(if (profile.config.provider == AiProvider.GEMINI) "generativelanguage.googleapis.com" else profile.config.endpoint,
                         style = MaterialTheme.typography.bodySmall)
                     if (profile.id == profiles.activeId) Text(tr("ai_active_profile"), color = MaterialTheme.colorScheme.primary)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        TextButton(onClick = { save(AiProfiles(profiles.entries, profile.id)) }, enabled = profile.id != profiles.activeId) { Text(tr("ai_activate")) }
-                        TextButton(onClick = { editing = profile; editorOpen = true }) { Text(tr("ai_edit_profile")) }
-                        TextButton(onClick = { deleting = profile }) { Text(tr("delete")) }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        TextButton(modifier = Modifier.weight(1f), onClick = { save(AiProfiles(profiles.entries, profile.id)) }, enabled = profile.id != profiles.activeId) { Text(tr("ai_activate")) }
+                        TextButton(modifier = Modifier.weight(1f), onClick = { editing = profile; editorOpen = true }) { Text(tr("ai_edit_profile")) }
+                        TextButton(modifier = Modifier.weight(1f), onClick = { deleting = profile }) { Text(tr("delete")) }
                     }
                 }
             }
         }
-        error?.let { Text(tr(it), color = MaterialTheme.colorScheme.error) }
     }
     BondDialogHost(deleting) { target -> AlertDialog(onDismissRequest = { deleting = null }, title = { Text(tr("ai_delete_profile")) },
         text = { Text(target.name) }, confirmButton = { TextButton(onClick = {
@@ -226,6 +226,7 @@ private fun AiProfileEditor(initial: AiProfile?, onSave: (AiProfile) -> Unit, on
             finally { busy = false }
         }
     }
+    BondTransientMessage(status?.let { tr(it) }) { status = null }
     AiSettingsPage(tr(if (initial == null) "ai_add_profile" else "ai_edit_profile"), onDismiss, footer = {
         if (busy) TextButton(onClick = { job?.cancel(); busy = false }) { Text(tr("cancel")) }
         else TextButton(onClick = {
@@ -277,12 +278,11 @@ private fun AiProfileEditor(initial: AiProfile?, onSave: (AiProfile) -> Unit, on
         Text(tr("ai_models_note"), style = MaterialTheme.typography.bodySmall)
         Text(tr("ai_models_filter_note"), style = MaterialTheme.typography.bodySmall)
         Text(tr("ai_test_note"), style = MaterialTheme.typography.bodySmall)
-        TextButton(enabled = !busy && secret.isNotBlank() && model.isNotBlank(), onClick = {
+        TextButton(modifier = Modifier.fillMaxWidth(), enabled = !busy && secret.isNotBlank() && model.isNotBlank(), onClick = {
             val snapshot = config()
             runAction { requestMailAi(snapshot, listOf(AiTurn("system", "Reply briefly."), AiTurn("user", "Hello"))); "ai_test_ok" }
         }) { Text(tr("translation_test")) }
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-        status?.let { Text(tr(it), style = MaterialTheme.typography.bodySmall) }
     }
     BondDialogHost(picker) {
         var search by remember { mutableStateOf("") }

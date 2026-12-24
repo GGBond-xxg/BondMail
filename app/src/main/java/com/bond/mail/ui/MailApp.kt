@@ -66,7 +66,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Report
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
-import com.bond.mail.ui.theme.BondCircularProgressIndicator as CircularProgressIndicator
+import com.bond.mail.ui.theme.BondButtonLabel
 import com.bond.mail.ui.theme.BondIcon as Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -1878,14 +1878,7 @@ internal fun MailAccountsSettings(
                                     )
                                 },
                             ) {
-                                if (editBusy) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(18.dp),
-                                        strokeWidth = 2.dp,
-                                    )
-                                    Spacer(Modifier.width(8.dp))
-                                }
-                                Text(tr("reauthorize_mailbox"))
+                                BondButtonLabel(tr("reauthorize_mailbox"), busy = editBusy)
                             }
                         }
                     }
@@ -1918,14 +1911,7 @@ internal fun MailAccountsSettings(
                         }
                     },
                 ) {
-                    if (editBusy && usesAppPassword) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
-                            strokeWidth = 2.dp,
-                        )
-                        Spacer(Modifier.width(8.dp))
-                    }
-                    Text(if (replacementSecret.isBlank()) tr("save") else tr("verify_and_save"))
+                    BondButtonLabel(tr("save"), busy = editBusy && usesAppPassword)
                 }
             },
             dismissButton = {

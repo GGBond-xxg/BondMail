@@ -84,6 +84,7 @@ internal fun BodyTranslationDialog(html: String?, plain: String, subject: String
         } catch (_: Exception) { error = "translation_network"
         } finally { busy = false }
     }
+    BondTransientMessage(error?.let { tr(it) }) { error = null }
     BondDialogHost(configure) { TranslationSettingsDialog { configure = false; provider = store.translationProvider() } }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         BondServiceSurface(Modifier.padding(horizontal = 16.dp).widthIn(max = 600.dp).fillMaxWidth().fillMaxHeight(.9f)) {
@@ -124,7 +125,6 @@ internal fun BodyTranslationDialog(html: String?, plain: String, subject: String
                 Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(tr("translation_send_note"), style = MaterialTheme.typography.bodySmall)
-                    error?.let { Text(tr(it), color = MaterialTheme.colorScheme.error) }
                     if (busy) { LinearProgressIndicator(Modifier.fillMaxWidth()); Text(tr("translation_working")) }
                     val result = translated
                     SelectionContainer {

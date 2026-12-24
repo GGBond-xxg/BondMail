@@ -224,6 +224,7 @@ internal val LocalGlassDialogAction = staticCompositionLocalOf { false }
 internal fun GlassAlertDialog(
     onDismissRequest: () -> Unit, title: @Composable () -> Unit, text: @Composable (() -> Unit)?,
     confirmButton: @Composable () -> Unit, dismissButton: @Composable (() -> Unit)?, neutralButton: @Composable (() -> Unit)?,
+    equalWidthActions: Boolean = false,
 ) {
     val backdrop = LocalGlassWindowBackdrop.current
     Dialog(onDismissRequest, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -242,9 +243,13 @@ internal fun GlassAlertDialog(
                 }
                 // A vertical action group also fits three actions and enlarged system text.
                 CompositionLocalProvider(LocalGlassDialogAction provides true) {
-                    confirmButton()
-                    neutralButton?.invoke()
-                    dismissButton?.invoke()
+                    if (equalWidthActions && dismissButton != null && neutralButton == null) {
+                        BondEqualDialogActions(dismissButton, confirmButton)
+                    } else {
+                        confirmButton()
+                        neutralButton?.invoke()
+                        dismissButton?.invoke()
+                    }
                 }
             }
         }
