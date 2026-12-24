@@ -4,7 +4,6 @@ package com.bond.mail.data.mail
 internal object GenericSenderCategories {
     data class Entry(val category: String, val domains: List<String>, val names: List<String>, val exactNames: List<String>)
     val entries = listOf(
-        Entry("bank", listOf("maya.ph", "mayabank.ph"), listOf("maya bank", "paymaya", "maya philippines"), listOf("maya")),
         Entry("bank", listOf("gotyme.com.ph"), listOf("gotyme"), listOf()),
         Entry("bank", listOf("tonikbank.com"), listOf("tonik"), listOf()),
         Entry("bank", listOf("cimbbank.com.ph"), listOf("cimb"), listOf()),

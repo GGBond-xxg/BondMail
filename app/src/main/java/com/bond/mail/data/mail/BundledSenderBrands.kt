@@ -2,7 +2,7 @@
 package com.bond.mail.data.mail
 
 internal object BundledSenderBrands {
-    data class Entry(val key: String, val title: String, val domains: List<String>, val names: List<String>)
+    data class Entry(val key: String, val title: String, val domains: List<String>, val names: List<String>, val namePrefixes: List<String> = emptyList())
     val entries = listOf(
         Entry("3m", "3M", listOf("3m.com"), listOf("3m")),
         Entry("abb", "ABB", listOf("abb.com"), listOf("abb")),
@@ -52,6 +52,7 @@ internal object BundledSenderBrands {
         Entry("ebay", "eBay", listOf("ebay.com", "ebay.co.uk", "ebay.de", "ebay.com.au", "ebay.ca", "ebay.fr", "ebay.it", "ebay.es"), listOf("ebay", "ebay.com")),
         Entry("edx", "edX", listOf("edx.org"), listOf("edx")),
         Entry("elastic", "Elastic", listOf("elastic.co"), listOf("elastic")),
+        Entry("elebank", "大象银行", listOf("elebank.com", "airstarbank.com"), listOf("大象银行", "大象銀行", "象象银行", "象象銀行", "象象", "天星银行", "天星銀行", "天星", "elebank", "ele bank", "airstar", "airstar bank", "airstarbank"), listOf("大象银行", "大象銀行", "象象", "天星", "elebank", "airstar")),
         Entry("elsevier", "Elsevier", listOf("elsevier.com"), listOf("elsevier")),
         Entry("emirates", "Emirates", listOf("emirates.com"), listOf("emirates")),
         Entry("epson", "Epson", listOf("epson.com"), listOf("epson")),
@@ -63,14 +64,17 @@ internal object BundledSenderBrands {
         Entry("fitbit", "Fitbit", listOf("fitbit.com"), listOf("fitbit")),
         Entry("fiverr", "Fiverr", listOf("fiverr.com"), listOf("fiverr")),
         Entry("foodpanda", "foodpanda", listOf("foodpanda.com", "foodpanda.sg"), listOf("foodpanda")),
+        Entry("fosunwealth", "复星国际证券", listOf("fosunwealth.hk", "fosunwealth.com", "fosunwealth.cn", "fosunhani.com", "mfosunhani.com"), listOf("复星国际证券", "復星國際證券", "复兴国际证券", "復興國際證券", "复星", "復星", "复兴", "復興", "星财富", "星財富", "复星财富", "復星財富", "复星财富控股", "復星財富控股", "fosun wealth", "fosun international securities", "fosun hani", "fosunwealth"), listOf("复星", "復星", "复兴", "復興", "星财富", "星財富", "fosun wealth", "fosun international securities")),
         Entry("freelancer", "Freelancer", listOf("freelancer.com"), listOf("freelancer")),
         Entry("garmin", "Garmin", listOf("garmin.com"), listOf("garmin")),
+        Entry("getblock", "GetBlock", listOf("getblock.io"), listOf("getblock", "getblock.io", "get block"), listOf("getblock")),
         Entry("glassdoor", "Glassdoor", listOf("glassdoor.com"), listOf("glassdoor")),
         Entry("goodreads", "Goodreads", listOf("goodreads.com"), listOf("goodreads")),
         Entry("grammarly", "Grammarly", listOf("grammarly.com"), listOf("grammarly")),
         Entry("greenhouse", "Greenhouse", listOf("greenhouse.io"), listOf("greenhouse")),
         Entry("gusto", "Gusto", listOf("gusto.com"), listOf("gusto")),
         Entry("hackerrank", "HackerRank", listOf("hackerrank.com"), listOf("hackerrank")),
+        Entry("hangseng", "恒生银行", listOf("hangseng.com", "hangseng.com.cn"), listOf("恒生", "恆生", "恒生银行", "恒生銀行", "恆生銀行", "恒生中国", "恒生中國", "恒生银行（中国）", "恒生銀行（中國）", "hang seng", "hang seng bank", "hangseng", "hangseng bank"), listOf("恒生", "恆生", "hang seng", "hangseng")),
         Entry("hbomax", "HBO Max", listOf("hbomax.com", "max.com"), listOf("hbo max")),
         Entry("headspace", "Headspace", listOf("headspace.com"), listOf("headspace")),
         Entry("hetzner", "Hetzner", listOf("hetzner.com", "hetzner.de"), listOf("hetzner")),
@@ -99,6 +103,7 @@ internal object BundledSenderBrands {
         Entry("lufthansa", "Lufthansa", listOf("lufthansa.com"), listOf("lufthansa")),
         Entry("mailchimp", "Mailchimp", listOf("mailchimp.com"), listOf("mailchimp")),
         Entry("mastodon", "Mastodon", listOf("joinmastodon.org", "mastodon.social"), listOf("mastodon")),
+        Entry("maya", "Maya", listOf("maya.ph", "mayabank.ph", "paymaya.com"), listOf("maya", "mayabank", "maya bank", "maya philippines", "paymaya", "maya savings", "maya business"), listOf("maya bank", "mayabank", "paymaya")),
         Entry("medium", "Medium", listOf("medium.com"), listOf("medium")),
         Entry("meetup", "Meetup", listOf("meetup.com"), listOf("meetup")),
         Entry("mendeley", "Mendeley", listOf("mendeley.com"), listOf("mendeley")),
@@ -121,6 +126,7 @@ internal object BundledSenderBrands {
         Entry("paytm", "Paytm", listOf("paytm.com"), listOf("paytm")),
         Entry("peloton", "Peloton", listOf("onepeloton.com"), listOf("peloton")),
         Entry("perplexity", "Perplexity", listOf("perplexity.ai"), listOf("perplexity")),
+        Entry("pingan", "平安银行", listOf("pingan.com", "pingan.com.cn", "pingan.cn", "pingandb.com", "paob.com.hk"), listOf("平安", "平安银行", "平安銀行", "平安国际", "平安國際", "平安数字", "平安數字", "平安数字银行", "平安數字銀行", "平安数字银行（国际）", "平安數字銀行（國際）", "平安国际银行", "平安國際銀行", "平安保险", "平安保險", "中国平安", "中國平安", "平安证券", "平安證券", "平安壹账通银行", "平安壹賬通銀行", "ping an", "pingan", "ping an bank", "ping an digital bank", "ping an digital bank (international) limited", "ping an oneconnect bank"), listOf("平安", "中国平安", "中國平安", "ping an", "pingan")),
         Entry("pinterest", "Pinterest", listOf("pinterest.com"), listOf("pinterest")),
         Entry("plex", "Plex", listOf("plex.tv"), listOf("plex")),
         Entry("postman", "Postman", listOf("postman.com"), listOf("postman")),
@@ -169,6 +175,7 @@ internal object BundledSenderBrands {
         Entry("threads", "Threads", listOf("threads.com", "threads.net"), listOf("threads")),
         Entry("ticketmaster", "Ticketmaster", listOf("ticketmaster.com", "ticketmaster.co.uk"), listOf("ticketmaster")),
         Entry("tidal", "TIDAL", listOf("tidal.com"), listOf("tidal")),
+        Entry("tmall", "天猫", listOf("tmall.com", "tmall.hk"), listOf("天猫", "天貓", "天猫商城", "天貓商城", "天猫超市", "天貓超市", "天猫国际", "天貓國際", "tmall", "tmall.com", "tmall global"), listOf("天猫", "天貓", "tmall")),
         Entry("todoist", "Todoist", listOf("todoist.com"), listOf("todoist")),
         Entry("toobit", "Toobit", listOf("toobit.com"), listOf("toobit")),
         Entry("toptal", "Toptal", listOf("toptal.com"), listOf("toptal")),
@@ -221,6 +228,11 @@ internal object BundledSenderBrands {
         domain == suffix || domain.endsWith(".$suffix")
     }?.second?.brand()
     // Exact display names only: never scan subjects, local-parts or partial words.
-    fun byName(name: String): BrandMatcher.Brand? = nameBrands[name]?.brand()
+    private val familyPrefixes = entries.flatMap { entry -> entry.namePrefixes.map { it to entry } }
+        .sortedByDescending { it.first.length }
+    fun byName(name: String): BrandMatcher.Brand? = (nameBrands[name] ?: familyPrefixes.firstOrNull { (prefix, _) ->
+        name.startsWith(prefix) && (name.length == prefix.length || prefix.last().code > 127 ||
+            !name[prefix.length].isLetterOrDigit())
+    }?.second)?.brand()
     private fun Entry.brand() = BrandMatcher.Brand(key, title)
 }

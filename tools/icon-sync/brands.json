@@ -2385,5 +2385,238 @@
     "website": "https://www.xt.com/en",
     "license": "Trademark; rights retained by the respective brand",
     "modifications": "Official app symbol embedded as SVG; square background and redundant clipping removed."
+  },
+  "tmall": {
+    "title": "天猫",
+    "sector": "shopping",
+    "domains": [
+      "tmall.com",
+      "tmall.hk"
+    ],
+    "names": [
+      "天猫",
+      "天貓",
+      "天猫商城",
+      "天貓商城",
+      "天猫超市",
+      "天貓超市",
+      "天猫国际",
+      "天貓國際",
+      "tmall",
+      "tmall.com",
+      "tmall global"
+    ],
+    "sourceUrl": "https://cdn.worldvectorlogo.com/logos/tmall-1.svg",
+    "license": "Trademark; rights retained by the respective brand",
+    "modifications": "Cat symbol paths; wordmark and app backplate omitted.",
+    "namePrefixes": [
+      "天猫",
+      "天貓",
+      "tmall"
+    ]
+  },
+  "hangseng": {
+    "title": "恒生银行",
+    "sector": "finance",
+    "domains": [
+      "hangseng.com",
+      "hangseng.com.cn"
+    ],
+    "names": [
+      "恒生",
+      "恆生",
+      "恒生银行",
+      "恒生銀行",
+      "恆生銀行",
+      "恒生中国",
+      "恒生中國",
+      "恒生银行（中国）",
+      "恒生銀行（中國）",
+      "hang seng",
+      "hang seng bank",
+      "hangseng",
+      "hangseng bank"
+    ],
+    "sourceUrl": "https://www.hangseng.com/content/dam/wpb/hase/images/rwd/hslogo/HaseLogo_Compact_30px.svg",
+    "license": "Trademark; rights retained by the respective brand",
+    "modifications": "Official circular emblem; backplate removed and white details retained as even-odd paths.",
+    "namePrefixes": [
+      "恒生",
+      "恆生",
+      "hang seng",
+      "hangseng"
+    ]
+  },
+  "fosunwealth": {
+    "title": "复星国际证券",
+    "sector": "finance",
+    "domains": [
+      "fosunwealth.hk",
+      "fosunwealth.com",
+      "fosunwealth.cn",
+      "fosunhani.com",
+      "mfosunhani.com"
+    ],
+    "names": [
+      "复星国际证券",
+      "復星國際證券",
+      "复兴国际证券",
+      "復興國際證券",
+      "复星",
+      "復星",
+      "复兴",
+      "復興",
+      "星财富",
+      "星財富",
+      "复星财富",
+      "復星財富",
+      "复星财富控股",
+      "復星財富控股",
+      "fosun wealth",
+      "fosun international securities",
+      "fosun hani",
+      "fosunwealth"
+    ],
+    "sourceUrl": "https://www.fosunwealth.hk/fosunhn/revamp/home/icon_desktop_app.svg",
+    "license": "Trademark; rights retained by the respective brand",
+    "modifications": "Official Star Wealth W symbol paths; app backplate removed and gradients flattened for theme tinting.",
+    "namePrefixes": [
+      "复星",
+      "復星",
+      "复兴",
+      "復興",
+      "星财富",
+      "星財富",
+      "fosun wealth",
+      "fosun international securities"
+    ]
+  },
+  "getblock": {
+    "title": "GetBlock",
+    "sector": "technology",
+    "domains": [
+      "getblock.io"
+    ],
+    "names": [
+      "getblock",
+      "getblock.io",
+      "get block"
+    ],
+    "sourceUrl": "https://getblock.io/media_kit/getblock-brand-resources.zip",
+    "license": "Trademark; rights retained by the respective brand",
+    "modifications": "Official monochrome cube symbol; tiny transparent gutters between faces preserve legibility under a single theme tint.",
+    "namePrefixes": [
+      "getblock"
+    ]
+  },
+  "maya": {
+    "title": "Maya",
+    "sector": "finance",
+    "domains": [
+      "maya.ph",
+      "mayabank.ph",
+      "paymaya.com"
+    ],
+    "names": [
+      "maya",
+      "mayabank",
+      "maya bank",
+      "maya philippines",
+      "paymaya",
+      "maya savings",
+      "maya business"
+    ],
+    "sourceUrl": "https://www.mayabank.ph/wp-content/uploads/2022/03/mayabank_logo_mintgreen.svg",
+    "license": "Trademark; rights retained by the respective brand",
+    "modifications": "Official M symbol retained from the Maya Bank wordmark.",
+    "namePrefixes": [
+      "maya bank",
+      "mayabank",
+      "paymaya"
+    ]
+  },
+  "elebank": {
+    "title": "大象银行",
+    "sector": "finance",
+    "domains": [
+      "elebank.com",
+      "airstarbank.com"
+    ],
+    "names": [
+      "大象银行",
+      "大象銀行",
+      "象象银行",
+      "象象銀行",
+      "象象",
+      "天星银行",
+      "天星銀行",
+      "天星",
+      "elebank",
+      "ele bank",
+      "airstar",
+      "airstar bank",
+      "airstarbank"
+    ],
+    "sourceUrl": "https://foss-hk.elebank.com/airstarbank_fmp/prod/common_space/d4a9471a4b71f02f9556221da331fa5e_1774420226356_c8dec6_logo.svg",
+    "license": "Trademark; rights retained by the respective brand",
+    "modifications": "Official elephant symbol; paths unchanged, tint normalized.",
+    "namePrefixes": [
+      "大象银行",
+      "大象銀行",
+      "象象",
+      "天星",
+      "elebank",
+      "airstar"
+    ]
+  },
+  "pingan": {
+    "title": "平安银行",
+    "sector": "finance",
+    "domains": [
+      "pingan.com",
+      "pingan.com.cn",
+      "pingan.cn",
+      "pingandb.com",
+      "paob.com.hk"
+    ],
+    "names": [
+      "平安",
+      "平安银行",
+      "平安銀行",
+      "平安国际",
+      "平安國際",
+      "平安数字",
+      "平安數字",
+      "平安数字银行",
+      "平安數字銀行",
+      "平安数字银行（国际）",
+      "平安數字銀行（國際）",
+      "平安国际银行",
+      "平安國際銀行",
+      "平安保险",
+      "平安保險",
+      "中国平安",
+      "中國平安",
+      "平安证券",
+      "平安證券",
+      "平安壹账通银行",
+      "平安壹賬通銀行",
+      "ping an",
+      "pingan",
+      "ping an bank",
+      "ping an digital bank",
+      "ping an digital bank (international) limited",
+      "ping an oneconnect bank"
+    ],
+    "sourceUrl": "https://www.pingandb.com/asset/images/uiux/icons/PingAnDB-Retail%20app.svg",
+    "license": "Trademark; rights retained by the respective brand",
+    "modifications": "Official Ping An Chinese symbol paths; app backplate and Digital Bank subtitle omitted.",
+    "namePrefixes": [
+      "平安",
+      "中国平安",
+      "中國平安",
+      "ping an",
+      "pingan"
+    ]
   }
 }

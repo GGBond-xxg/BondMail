@@ -38,8 +38,9 @@ Package updates are deliberate, not an automatic fetch of latest code on every G
 official sender domains and exact display-name aliases. The sync tool generates
 `BundledSenderBrands.kt`, packaged SVGs and domain aliases from the same registry.
 The longest matching domain wins (QuickBooks before Intuit); dedicated brands precede
-generic categories. Names match the whole display name, case-insensitively, and never
-subjects, address local-parts or word fragments (especially short brands such as XT).
+generic categories. Names match the whole display name, case-insensitively. Explicit
+`namePrefixes` also support curated brand families at the start of a display name;
+ASCII prefixes require a word boundary. Neither rule scans subjects or address local-parts.
 These associations are for display, not sender authentication. Shared delivery-service
 domains must not be mapped to any one client brand.
 

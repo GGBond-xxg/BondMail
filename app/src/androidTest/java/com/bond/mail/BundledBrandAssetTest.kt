@@ -64,4 +64,38 @@ class BundledBrandAssetTest {
         }
         assertTrue("Blank or opaque icons: $failures", failures.isEmpty())
     }
+    @Test fun requestedBrandMarksRenderAtMailAvatarSize() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val fixtures = listOf("天猫" to "tmall.com", "恒生银行" to "hangseng.com", "星财富" to "fosunwealth.hk",
+            "GetBlock" to "getblock.io", "MayaBank" to "mayabank.ph", "天星银行" to "elebank.com", "平安数字" to "pingandb.com")
+        val sheet = Bitmap.createBitmap(980, 300, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(sheet)
+        canvas.drawColor(Color.WHITE)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        fixtures.forEachIndexed { index, (name, domain) ->
+            val markup = requireNotNull(contactLogoSvgMarkup(context, name, "notice@$domain"))
+            assertEquals(name, markup, contactLogoSvgMarkup(context, name, "notice@example.org"))
+            if (domain == "pingandb.com") assertTrue("An must retain its transparent counters", markup.contains("evenodd"))
+            listOf(false, true).forEachIndexed { row, dark ->
+                val x = index * 140f
+                val y = row * 150f
+                paint.color = if (dark) Color.rgb(26, 30, 40) else Color.rgb(238, 243, 250)
+                canvas.drawRect(x, y, x + 140, y + 150, paint)
+                val tint = if (dark) Color.rgb(177, 202, 255) else Color.rgb(40, 88, 173)
+                val icon = requireNotNull(contactLogoBitmap(context, name, "notice@$domain", tint, 48))
+                canvas.drawBitmap(icon, x + 12, y + 18, null)
+                val large = requireNotNull(contactLogoBitmap(context, name, "notice@$domain", tint, 72))
+                canvas.drawBitmap(large, x + 64, y + 6, null)
+                paint.color = if (dark) Color.WHITE else Color.BLACK
+                paint.textSize = 17f
+                canvas.drawText(name, x + 8, y + 112, paint)
+                icon.recycle(); large.recycle()
+            }
+        }
+        File(context.getExternalFilesDir(null), "requested-brands-v1.6.8.png").outputStream().use {
+            sheet.compress(Bitmap.CompressFormat.PNG, 100, it)
+        }
+        sheet.recycle()
+    }
+
 }

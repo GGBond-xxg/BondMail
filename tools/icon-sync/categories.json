@@ -1,26 +1,6 @@
 [
   {
     "category": "bank",
-    "brand": "Maya",
-    "domains": [
-      "maya.ph",
-      "mayabank.ph"
-    ],
-    "names": [
-      "maya bank",
-      "paymaya",
-      "maya philippines"
-    ],
-    "exactNames": [
-      "maya"
-    ],
-    "sources": [
-      "https://maya.ph/",
-      "https://mayabank.ph/"
-    ]
-  },
-  {
-    "category": "bank",
     "brand": "GoTyme",
     "domains": [
       "gotyme.com.ph"

@@ -17,6 +17,12 @@ adaptations are recorded in `tools/icon-sync/brands.json` and
 remain the property of their respective owners. They are used solely to identify
 mail senders visually; an icon does not establish sender authenticity or endorsement.
 
+Additional sender marks for Hang Seng, Fosun Wealth, GetBlock, Maya Bank, EleBank and
+Ping An come from the respective brands' public sites or media kits. The Tmall cat mark
+comes from the Tmall vector published by Worldvectorlogo. Source URLs, retained paths
+and monochrome adaptations are recorded in the same brand registry and sources.json.
+All marks remain the property of their respective owners and identify senders only.
+
 ## Thunderbird Android / K-9 Mail
 
 BondMail v0.2.14.0 studied and adapted architectural ideas from the Thunderbird Android source tree supplied for comparison, especially the message WebView configuration, local-first message loading, and partial body download flow. BondMail's Compose/Room/JavaMail implementation was written for this project rather than copied as a complete module.

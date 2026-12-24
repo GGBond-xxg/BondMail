@@ -28,11 +28,11 @@ class GenericSenderCategoriesTest {
         }
     }
     @Test fun explicitDomainsDisambiguateMayaAndPreserveDedicatedIcons() {
-        assertEquals("bank", BrandMatcher.match("Maya", "no-reply@maya.ph").key)
-        assertEquals("bank", BrandMatcher.match("Maya eSIM", "no-reply@mayabank.ph").key)
+        assertEquals("maya", BrandMatcher.match("Maya", "no-reply@maya.ph").key)
+        assertEquals("maya", BrandMatcher.match("Maya eSIM", "no-reply@mayabank.ph").key)
         assertEquals("simcard", BrandMatcher.match("Maya Bank", "no-reply@maya.net").key)
         assertEquals("simcard", BrandMatcher.match("Maya", "no-reply@mail.maya.net").key)
-        assertEquals("bank", BrandMatcher.match("Maya", "notice@example.org").key)
+        assertEquals("maya", BrandMatcher.match("Maya", "notice@example.org").key)
         assertEquals("nike", BrandMatcher.match("Sports", "notice@nike.com").key)
         assertEquals("muji", BrandMatcher.match("Clothing", "notice@muji.com").key)
         assertEquals("za bank", BrandMatcher.match("Maya", "notice@za.group").key)

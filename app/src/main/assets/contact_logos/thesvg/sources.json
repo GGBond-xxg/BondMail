@@ -616,6 +616,13 @@
     "upstreamUrl": "https://www.elastic.co/brand"
   },
   {
+    "key": "elebank",
+    "source": "contact_logos/elebank.svg (curated)",
+    "upstreamUrl": "https://foss-hk.elebank.com/airstarbank_fmp/prod/common_space/d4a9471a4b71f02f9556221da331fa5e_1774420226356_c8dec6_logo.svg",
+    "license": "Trademark; rights retained by the respective brand",
+    "modifications": "Official elephant symbol; paths unchanged, tint normalized."
+  },
+  {
     "key": "elililly",
     "source": "contact_logos/elililly.svg (curated)"
   },
@@ -723,6 +730,13 @@
     "source": "contact_logos/ford.svg (curated)"
   },
   {
+    "key": "fosunwealth",
+    "source": "contact_logos/fosunwealth.svg (curated)",
+    "upstreamUrl": "https://www.fosunwealth.hk/fosunhn/revamp/home/icon_desktop_app.svg",
+    "license": "Trademark; rights retained by the respective brand",
+    "modifications": "Official Star Wealth W symbol paths; app backplate removed and gradients flattened for theme tinting."
+  },
+  {
     "key": "freelancer",
     "source": "@thesvg/icons/freelancer (mono)",
     "license": "CC0-1.0",
@@ -745,6 +759,13 @@
   {
     "key": "gemini",
     "source": "contact_logos/gemini.svg (curated)"
+  },
+  {
+    "key": "getblock",
+    "source": "contact_logos/getblock.svg (curated)",
+    "upstreamUrl": "https://getblock.io/media_kit/getblock-brand-resources.zip",
+    "license": "Trademark; rights retained by the respective brand",
+    "modifications": "Official monochrome cube symbol; tiny transparent gutters between faces preserve legibility under a single theme tint."
   },
   {
     "key": "giffgaff",
@@ -825,6 +846,13 @@
     "source": "@thesvg/icons/hackerrank (mono)",
     "license": "CC0-1.0",
     "upstreamUrl": "https://www.hackerrank.com/about-us/"
+  },
+  {
+    "key": "hangseng",
+    "source": "contact_logos/hangseng.svg (curated)",
+    "upstreamUrl": "https://www.hangseng.com/content/dam/wpb/hase/images/rwd/hslogo/HaseLogo_Compact_30px.svg",
+    "license": "Trademark; rights retained by the respective brand",
+    "modifications": "Official circular emblem; backplate removed and white details retained as even-odd paths."
   },
   {
     "key": "hbomax",
@@ -1120,6 +1148,13 @@
     "upstreamUrl": "https://joinmastodon.org/"
   },
   {
+    "key": "maya",
+    "source": "contact_logos/maya.svg (curated)",
+    "upstreamUrl": "https://www.mayabank.ph/wp-content/uploads/2022/03/mayabank_logo_mintgreen.svg",
+    "license": "Trademark; rights retained by the respective brand",
+    "modifications": "Official M symbol retained from the Maya Bank wordmark."
+  },
+  {
     "key": "mazda",
     "source": "contact_logos/mazda.svg (curated)"
   },
@@ -1370,6 +1405,13 @@
   {
     "key": "philips",
     "source": "contact_logos/philips.svg (curated)"
+  },
+  {
+    "key": "pingan",
+    "source": "contact_logos/pingan.svg (curated)",
+    "upstreamUrl": "https://www.pingandb.com/asset/images/uiux/icons/PingAnDB-Retail%20app.svg",
+    "license": "Trademark; rights retained by the respective brand",
+    "modifications": "Official Ping An Chinese symbol paths; app backplate and Digital Bank subtitle omitted."
   },
   {
     "key": "pinterest",
@@ -1779,6 +1821,13 @@
   {
     "key": "tiktok",
     "source": "contact_logos/tiktok.svg (curated)"
+  },
+  {
+    "key": "tmall",
+    "source": "contact_logos/tmall.svg (curated)",
+    "upstreamUrl": "https://cdn.worldvectorlogo.com/logos/tmall-1.svg",
+    "license": "Trademark; rights retained by the respective brand",
+    "modifications": "Cat symbol paths; wordmark and app backplate omitted."
   },
   {
     "key": "todoist",

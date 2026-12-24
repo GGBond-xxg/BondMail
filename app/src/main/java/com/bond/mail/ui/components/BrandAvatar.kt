@@ -270,6 +270,11 @@ private val DARK_FOREGROUND_BRANDS = setOf(
 )
 
 private fun brandLogoScale(key: String): Float = when (key) {
+    // Wide wordmarks need enough pixels to retain their small counters in a mail avatar.
+    "pingan" -> 0.82f
+    "tmall" -> 0.74f
+    "fosunwealth", "elebank" -> 0.66f
+    "hangseng", "getblock", "maya" -> 0.62f
     "alipay" -> 0.66f
     "pixiv" -> 0.72f
     "aol", "dolby" -> 0.72f

@@ -182,7 +182,7 @@ class BrandMatcherTest {
             Triple("Logitech Privacy", "privacy@logi.com", "logitech"),
             Triple("Example Community Bank", "alerts@example.bank", "bank"),
             Triple("示例银行", "notice@example.org", "bank"),
-            Triple("Hang Seng Bank", "notice@example.org", "hang seng"),
+            Triple("Hang Seng Bank", "notice@example.org", "hangseng"),
             Triple("HSBC", "notice@hsbc.com", "hsbc"),
             Triple("中国工商银行", "notice@icbc.com.cn", "icbc"),
         )
