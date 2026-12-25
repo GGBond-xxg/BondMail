@@ -1087,9 +1087,9 @@ internal fun ElasticRefreshContainer(
     var keepIndicatorDuringReturn by remember { mutableStateOf(false) }
     var returnGeneration by remember { mutableStateOf(0) }
     var thresholdHapticSent by remember { mutableStateOf(false) }
-    var refreshHeaderDismissed by remember { mutableStateOf(false) }
     var previousRefreshing by remember { mutableStateOf(false) }
     val latestRefreshing by rememberUpdatedState(refreshing)
+    val latestAtTop by rememberUpdatedState(atTop)
     val latestOnRefresh by rememberUpdatedState(onRefresh)
     val latestEnabled by rememberUpdatedState(enabled)
 
@@ -1130,11 +1130,6 @@ internal fun ElasticRefreshContainer(
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
                 if (!latestEnabled) return Offset.Zero
-                if (source == NestedScrollSource.UserInput && available.y < 0f && latestRefreshing) {
-                    // Let the refresh header scroll out with the first upward swipe. The sync
-                    // continues, but its indicator must not float over older mail rows.
-                    refreshHeaderDismissed = true
-                }
                 if (available.y < 0f && pullOffsetPx > 0f) {
                     if (source == NestedScrollSource.UserInput) interruptReturn()
                     val consumedY = available.y.coerceAtLeast(-pullOffsetPx)
@@ -1153,15 +1148,16 @@ internal fun ElasticRefreshContainer(
                 if (!latestEnabled) return Offset.Zero
                 if (
                     source == NestedScrollSource.UserInput &&
-                    available.y > 0f &&
-                    !latestRefreshing
+                    available.y > 0f
                 ) {
                     interruptReturn()
                     val fraction = (pullOffsetPx / maximumPx).coerceIn(0f, 1f)
                     val resistance = (0.56f - fraction * 0.38f).coerceAtLeast(0.18f)
                     pullOffsetPx = (pullOffsetPx + available.y * resistance).coerceAtMost(maximumPx)
                     val armed = pullOffsetPx >= triggerPx
-                    if (armed && !thresholdHapticSent) {
+                    // Pulling an active refresh only reveals its status; it never arms a
+                    // second request or produces another threshold haptic.
+                    if (armed && !latestRefreshing && !thresholdHapticSent) {
                         thresholdHapticSent = true
                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                     } else if (!armed) {
@@ -1175,15 +1171,16 @@ internal fun ElasticRefreshContainer(
             override suspend fun onPreFling(available: Velocity): Velocity {
                 if (!latestEnabled) return Velocity.Zero
                 if (latestRefreshing) {
-                    if (refreshHeaderDismissed && pullOffsetPx > 0f) settle(0f, keepIndicator = true)
-                    return Velocity.Zero
+                    // An upward fling must still be able to leave the top after collapsing
+                    // the header. A downward pull joins the running refresh and settles back.
+                    if (available.y < 0f && pullOffsetPx <= 0f) return Velocity.Zero
+                    val hadPull = pullOffsetPx > 0f
+                    settle(if (latestAtTop) refreshHoldPx else 0f, keepIndicator = true)
+                    return if (hadPull) Velocity(0f, available.y) else Velocity.Zero
                 }
                 if (pullOffsetPx <= 0f) return Velocity.Zero
                 val shouldRefresh = pullOffsetPx >= triggerPx
-                if (shouldRefresh) {
-                    refreshHeaderDismissed = false
-                    latestOnRefresh()
-                }
+                if (shouldRefresh) latestOnRefresh()
                 settle(
                     target = if (shouldRefresh) refreshHoldPx else 0f,
                     keepIndicator = shouldRefresh,
@@ -1199,14 +1196,14 @@ internal fun ElasticRefreshContainer(
     LaunchedEffect(refreshing, atTop) {
         val completedRefresh = previousRefreshing && !refreshing
         previousRefreshing = refreshing
-        if (refreshing && !atTop) refreshHeaderDismissed = true
-        if (refreshing && atTop && !refreshHeaderDismissed) {
+        // Visibility follows the viewport, not a latch lasting for the whole network request.
+        // Returning to the first row must reveal an ongoing refresh again.
+        if (refreshing && atTop) {
             settle(refreshHoldPx, keepIndicator = true)
         } else if (pullOffsetPx > 0f && (refreshing || completedRefresh)) {
             settle(0f, keepIndicator = true)
         }
         if (!refreshing) {
-            refreshHeaderDismissed = false
             thresholdHapticSent = false
         }
     }

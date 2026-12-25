@@ -183,7 +183,47 @@ class GlassRefreshPresentationTest {
                 settle()
                 assertFalse("Programmatic refresh must not expand over a scrolled list",
                     device.hasObject(By.desc("Refreshing…")))
-                instrumentation.runOnMainSync { refreshing = false; resetIndex++ }
+                // Return with real gestures while the same network request is still active.
+                repeat(8) {
+                    if (!device.hasObject(By.desc("Refreshing…"))) {
+                        val backTime = SystemClock.uptimeMillis()
+                        touch(backTime, MotionEvent.ACTION_DOWN, startY)
+                        repeat(24) { step ->
+                            touch(backTime, MotionEvent.ACTION_MOVE, startY + (step + 1) * 16 * density)
+                            SystemClock.sleep(16)
+                        }
+                        touch(backTime, MotionEvent.ACTION_UP, startY + 384 * density)
+                        settle()
+                    }
+                }
+                assertTrue("Returning to the top restores the running refresh",
+                    device.wait(Until.hasObject(By.desc("Refreshing…")), 2_000))
+                settle()
+                assertEquals(restingY + 56 * density,
+                    device.findObject(By.text("Mail 0")).visibleBounds.top.toFloat(), 2f)
+                capture("$prefix-refresh-returned.png").recycle()
+                val repeatPullTime = SystemClock.uptimeMillis()
+                touch(repeatPullTime, MotionEvent.ACTION_DOWN, startY)
+                repeat(24) { step ->
+                    touch(repeatPullTime, MotionEvent.ACTION_MOVE, startY + (step + 1) * 16 * density)
+                    SystemClock.sleep(16)
+                }
+                settle()
+                assertTrue("The running refresh still permits an elastic pull",
+                    device.findObject(By.text("Mail 0")).visibleBounds.top > restingY + 80 * density)
+                capture("$prefix-refresh-pulled-again.png").recycle()
+                touch(repeatPullTime, MotionEvent.ACTION_UP, startY + 384 * density)
+                settle()
+                instrumentation.runOnMainSync { assertEquals("Re-pulling must not start a second refresh", 1, refreshCount) }
+                assertEquals(restingY + 56 * density,
+                    device.findObject(By.text("Mail 0")).visibleBounds.top.toFloat(), 2f)
+                instrumentation.runOnMainSync { refreshing = false }
+                assertTrue("Completion after re-pulling also hides the indicator",
+                    device.wait(Until.gone(By.desc("Refreshing…")), 2_000))
+                settle()
+                assertEquals(restingY, device.findObject(By.text("Mail 0")).visibleBounds.top)
+
+                instrumentation.runOnMainSync { resetIndex++ }
                 settle()
                 instrumentation.runOnMainSync { refreshing = true }
                 assertTrue(device.wait(Until.hasObject(By.desc("Refreshing…")), 2_000))
