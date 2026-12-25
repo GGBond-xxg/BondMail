@@ -29,6 +29,8 @@ class OAuthReauthorizationRequiredException(
     cause: Throwable? = null,
 ) : IllegalStateException(message, cause)
 
+class GoogleTokenTimeoutException : java.net.SocketTimeoutException("Google token request timed out")
+
 /** Raised when a reauthorization flow returns a different mailbox than the local account. */
 class OAuthAccountMismatchException(
     val expectedEmail: String,

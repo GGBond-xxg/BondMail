@@ -14,6 +14,7 @@ import com.google.android.gms.tasks.Task
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URI
@@ -95,14 +96,18 @@ class GoogleOAuthManager(
             .setRequestedScopes(SCOPES)
         configurations.googleServerClientId()?.let(requestBuilder::requestOfflineAccess)
         val request = requestBuilder.build()
-        val result = Identity.getAuthorizationClient(appContext).authorize(request).awaitValue()
+        val result = withTimeoutOrNull(20_000L) {
+            Identity.getAuthorizationClient(appContext).authorize(request).awaitValue()
+        } ?: throw GoogleTokenTimeoutException()
         if (result.hasResolution()) {
-            MailLog.d(MailLog.OAUTH, "google silent token requires reauthorization account=${MailLog.accountHint(email)}")
-            throw OAuthReauthorizationRequiredException("Google authorization must be renewed")
+            // The SDK only says an interactive resolution is needed; it does not tell us
+            // whether consent expired, the device account needs attention, or why it happened.
+            MailLog.d(MailLog.OAUTH, "google silent token requires resolution account=${MailLog.accountHint(email)}")
+            throw OAuthReauthorizationRequiredException("Google authorization requires interactive resolution")
         }
         val token = result.accessToken
             ?.takeIf(String::isNotBlank)
-            ?: throw OAuthReauthorizationRequiredException("Google did not return an access token")
+            ?: throw OAuthConfigurationException("Google did not return an access token")
         MailLog.d(MailLog.OAUTH, "google silent token success account=${MailLog.accountHint(email)}")
         return token
     }

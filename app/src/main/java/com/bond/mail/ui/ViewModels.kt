@@ -182,6 +182,12 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
                     messageId = message.id,
                     markSeen = message.unread,
                 )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                // Detail awaits the same open flight, but handling its result there does not
+                // handle this launch's exception. Network/provider failures must not kill the app.
+                error.value = container.repository.failure(failure)
             } finally {
                 // Room already contains the optimistic local read state at this point. Drop
                 // the overlay so a future genuine server-side mark-unread can be observed.

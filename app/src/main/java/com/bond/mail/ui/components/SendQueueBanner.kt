@@ -27,7 +27,7 @@ fun SendUndoNotice() {
         now = System.currentTimeMillis()
         while (task != null && now < task.sendAfter) { delay(100); now = System.currentTimeMillis() }
     }
-    LaunchedEffect(undone) { if (undone) { delay(3_000); undone = false } }
+    LaunchedEffect(undone) { if (undone) { delay(TRANSIENT_MESSAGE_DURATION_MS); undone = false } }
     if (undone || (task != null && task.sendAfter > now)) {
         androidx.compose.ui.window.Popup(alignment = androidx.compose.ui.Alignment.BottomCenter) {
             BondServiceSurface(Modifier.padding(horizontal = 16.dp, vertical = 100.dp).widthIn(max = 600.dp).fillMaxWidth()) {
@@ -53,6 +53,12 @@ fun SendQueueBanner(modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var notice by remember { mutableStateOf(false) }
+    LaunchedEffect(notice) {
+        if (notice) {
+            delay(TRANSIENT_MESSAGE_DURATION_MS)
+            notice = false
+        }
+    }
     LaunchedEffect(tasks) { while (tasks.any { it.state == "QUEUED" && it.sendAfter > now }) { now = System.currentTimeMillis(); delay(200) } }
     // Apply the surrounding spacing only when there is actual content to show.
     if (tasks.isEmpty() && !notice) return

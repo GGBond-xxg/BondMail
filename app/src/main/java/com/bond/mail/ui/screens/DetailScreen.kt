@@ -33,7 +33,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.view.MotionEvent
 import android.view.View
-import android.widget.Toast
+import com.bond.mail.ui.components.showBondTransientMessage
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -249,6 +249,7 @@ fun DetailScreen(
         mutableStateOf(initialMessage == null || initialMessage.needsBodyRefresh())
     }
     var bodyLoadFailed by remember(messageId) { mutableStateOf(false) }
+    var bodyLoadFailure by remember(messageId) { mutableStateOf<com.bond.mail.data.model.UiFailure?>(null) }
     var bodyRetryToken by remember(messageId) { mutableStateOf(0) }
     var renderRetryToken by remember(messageId) { mutableStateOf(0) }
     var renderFailed by remember(messageId) { mutableStateOf(false) }
@@ -325,13 +326,10 @@ fun DetailScreen(
                 bytes = downloaded.bytes,
             )
         }.onSuccess {
-            Toast.makeText(context, attachmentDownloadedMessage, Toast.LENGTH_SHORT).show()
+            showBondTransientMessage(context, attachmentDownloadedMessage)
         }.onFailure { failure ->
-            Toast.makeText(
-                context,
-                failure.message ?: attachmentDownloadFailedMessage,
-                Toast.LENGTH_LONG,
-            ).show()
+            if (failure is CancellationException) throw failure
+            showBondTransientMessage(context, attachmentDownloadFailedMessage)
         }
         downloadingAttachmentIndex = null
     }
@@ -515,6 +513,7 @@ fun DetailScreen(
         val needsBody = stableItem.needsBodyRefresh()
         bodyLoading = needsBody
         bodyLoadFailed = false
+        bodyLoadFailure = null
         val submitOpenSeenIntent = shouldMarkSeenOnOpen && !openSeenIntentSubmitted
         if (submitOpenSeenIntent) openSeenIntentSubmitted = true
         runCatching {
@@ -532,7 +531,9 @@ fun DetailScreen(
             } else if (needsBody) {
                 bodyLoadFailed = true
             }
-        }.onFailure {
+        }.onFailure { failure ->
+            if (failure is CancellationException) throw failure
+            bodyLoadFailure = container.repository.failure(failure)
             if (needsBody) bodyLoadFailed = true
         }
         bodyLoading = false
@@ -596,7 +597,7 @@ fun DetailScreen(
         }
         runCatching { context.startActivity(Intent.createChooser(intent, info.name)) }
             .onFailure {
-                Toast.makeText(context, attachmentOpenFailedMessage, Toast.LENGTH_LONG).show()
+                showBondTransientMessage(context, attachmentOpenFailedMessage)
             }
     }
 
@@ -703,7 +704,8 @@ fun DetailScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Text(
-                                text = tr("error_connection_failed"),
+                                text = bodyLoadFailure?.let { tr(it.key, *it.args.toTypedArray()) }
+                                    ?: tr("error_connection_failed"),
                                 modifier = Modifier.weight(1f),
                                 fontSize = 13.sp,
                                 lineHeight = 18.sp,

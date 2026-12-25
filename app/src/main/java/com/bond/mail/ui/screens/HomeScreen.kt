@@ -268,8 +268,14 @@ fun HomeScreen(
         failureText?.let { message ->
             topNotice = message
             viewModel.clearError()
-            delay(3_200L)
-            if (topNotice == message) topNotice = null
+        }
+    }
+    // Clearing the consumed error changes failureText and cancels its effect. Keep the
+    // dismissal timer keyed to the displayed notice so that cancellation cannot leave it stuck.
+    LaunchedEffect(topNotice) {
+        if (topNotice != null) {
+            delay(com.bond.mail.ui.components.TRANSIENT_MESSAGE_DURATION_MS)
+            topNotice = null
         }
     }
 

@@ -2492,6 +2492,14 @@ class MailRepository(
     fun failure(error: Throwable, endpoint: String? = null): UiFailure {
         val root = rootCause(error)
         return when {
+            root is com.bond.mail.data.auth.GoogleTokenTimeoutException ->
+                UiFailure("error_google_token_timeout")
+            root is com.google.android.gms.common.api.ApiException &&
+                root.statusCode == com.google.android.gms.common.api.CommonStatusCodes.NETWORK_ERROR ->
+                UiFailure("error_google_connection_failed")
+            root is com.google.android.gms.common.api.ApiException &&
+                root.statusCode == com.google.android.gms.common.api.CommonStatusCodes.TIMEOUT ->
+                UiFailure("error_google_token_timeout")
             error is DuplicateAccountException || root is DuplicateAccountException -> UiFailure("error_duplicate_account")
             error is OAuthAccountMismatchException ->
                 UiFailure("error_oauth_account_mismatch", listOf(error.expectedEmail))

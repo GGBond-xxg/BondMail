@@ -1,7 +1,7 @@
 package com.bond.mail.background
 
 import android.os.Bundle
-import android.widget.Toast
+import com.bond.mail.ui.components.showBondTransientMessage
 import androidx.activity.ComponentActivity
 import androidx.lifecycle.lifecycleScope
 import com.bond.mail.MailApplication
@@ -28,14 +28,13 @@ class CopyVerificationCodeActivity : ComponentActivity() {
                 val message = intent.getStringExtra("message_id")?.let { container.repository.messageNow(it) }
                 if (message != null && window.decorView.hasWindowFocus()) {
                     val copied = container.copyVerificationCode(message)
-                    Toast.makeText(this@CopyVerificationCodeActivity,
-                        if (copied) R.string.verification_code_copied else R.string.verification_code_copy_failed,
-                        Toast.LENGTH_SHORT).show()
+                    showBondTransientMessage(this@CopyVerificationCodeActivity,
+                        if (copied) R.string.verification_code_copied else R.string.verification_code_copy_failed)
                 }
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
-                Toast.makeText(this@CopyVerificationCodeActivity, R.string.verification_code_copy_failed, Toast.LENGTH_SHORT).show()
+                showBondTransientMessage(this@CopyVerificationCodeActivity, R.string.verification_code_copy_failed)
             } finally {
                 finish()
             }

@@ -11,7 +11,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
-import android.widget.Toast
+import com.bond.mail.ui.components.showBondTransientMessage
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
@@ -663,7 +663,7 @@ fun MailApp(
         val request = launcherShortcutRequest ?: return@LaunchedEffect
         if (composeVisible) {
             // Preserve the editor and its unsaved attachment/text state when returning from Home.
-            Toast.makeText(context, widgetFinishDraft, Toast.LENGTH_SHORT).show()
+            showBondTransientMessage(context, widgetFinishDraft)
             onLauncherShortcutConsumed()
             return@LaunchedEffect
         }
@@ -690,13 +690,13 @@ fun MailApp(
         val message = if (request.action == "detail") container.database.messageDao().metadataById(request.messageId) else null
         if (!owned || account?.enabled != true || request.action !in setOf("inbox", "compose", "detail") ||
             (request.action == "detail" && (message == null || message.accountId != account.id))) {
-            Toast.makeText(context, widgetUnavailable, Toast.LENGTH_SHORT).show()
+            showBondTransientMessage(context, widgetUnavailable)
             onWidgetOpenConsumed()
             return@LaunchedEffect
         }
         // A launcher shortcut must not replace an editor that still owns an unsaved draft.
         if (composeVisible) {
-            Toast.makeText(context, widgetFinishDraft, Toast.LENGTH_SHORT).show()
+            showBondTransientMessage(context, widgetFinishDraft)
             onWidgetOpenConsumed()
             return@LaunchedEffect
         }
@@ -779,16 +779,8 @@ fun MailApp(
         appScope.launch {
             when (val result = updateChecker.check()) {
                 is AppUpdateCheckResult.Available -> availableUpdate = result.update
-                AppUpdateCheckResult.UpToDate -> Toast.makeText(
-                    context,
-                    alreadyLatestVersionMessage,
-                    Toast.LENGTH_SHORT,
-                ).show()
-                AppUpdateCheckResult.Failed -> Toast.makeText(
-                    context,
-                    updateCheckFailedMessage,
-                    Toast.LENGTH_LONG,
-                ).show()
+                AppUpdateCheckResult.UpToDate -> showBondTransientMessage(context, alreadyLatestVersionMessage)
+                AppUpdateCheckResult.Failed -> showBondTransientMessage(context, updateCheckFailedMessage)
             }
             updateChecking = false
         }

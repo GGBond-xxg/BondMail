@@ -1,6 +1,6 @@
 package com.bond.mail.ui.screens
 
-import android.widget.Toast
+import com.bond.mail.ui.components.showBondTransientMessage
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.runtime.*
@@ -37,8 +37,8 @@ internal fun VerificationCodeAction(message: MessageEntity, container: AppContai
     var copying by remember(message.id) { mutableStateOf(false) }
     val reportResult: (Boolean) -> Unit = { copied ->
         // Some system variants suppress automatic clipboard feedback. Use a native text toast.
-        Toast.makeText(context, if (copied) R.string.verification_code_copied
-            else R.string.verification_code_copy_failed, Toast.LENGTH_SHORT).show()
+        showBondTransientMessage(context, if (copied) R.string.verification_code_copied
+            else R.string.verification_code_copy_failed)
         onResult?.invoke(copied)
     }
     MessageFloatingIconAction(

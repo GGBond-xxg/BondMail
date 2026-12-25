@@ -13,7 +13,7 @@ import androidx.compose.material.icons.filled.FavoriteBorder
 import com.bond.mail.data.support.sponsorshipWallets
 import com.bond.mail.ui.theme.BondTextAction
 import android.net.Uri
-import android.widget.Toast
+import com.bond.mail.ui.components.showBondTransientMessage
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.LocalIndication
@@ -156,7 +156,7 @@ fun AboutScreen(
                             runCatching {
                                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(PROJECT_HOME_URL)))
                             }.onFailure {
-                                Toast.makeText(context, externalLinkOpenFailed, Toast.LENGTH_SHORT).show()
+                                showBondTransientMessage(context, externalLinkOpenFailed)
                             }
                         },
                     )
@@ -272,7 +272,7 @@ fun SponsorshipScreen(onBack: () -> Unit) {
             BondTextAction(text = tr("sponsor_copy_address"), modifier = Modifier.weight(1f), onClick = {
                 val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                 clipboard.setPrimaryClip(ClipData.newPlainText(wallet.network, wallet.address))
-                Toast.makeText(context, copied, Toast.LENGTH_SHORT).show()
+                showBondTransientMessage(context, copied)
             })
             BondTextAction(text = tr("sponsor_qr_short"), modifier = Modifier.weight(1f), onClick = { qrWallet = wallet })
         }
