@@ -14,6 +14,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollDispatcher
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.unit.Velocity
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
@@ -137,12 +145,23 @@ class GlassRefreshPresentationTest {
 
                 val fullTime = SystemClock.uptimeMillis()
                 touch(fullTime, MotionEvent.ACTION_DOWN, startY)
+                var armedHeight = 0
                 repeat(24) { step ->
                     touch(fullTime, MotionEvent.ACTION_MOVE, startY + (step + 1) * 16 * density)
                     SystemClock.sleep(16)
+                    if (current == UiStyle.MIUIX && step == 17) {
+                        settle()
+                        armedHeight = device.findObject(By.desc("Release to refresh")).visibleBounds.height()
+                    }
                 }
                 settle()
                 assertTrue(device.hasObject(By.desc("Release to refresh")))
+                if (current == UiStyle.MIUIX) {
+                    assertFalse("MIUIX uses only the glyph, without a visible hint",
+                        device.hasObject(By.text("Release to refresh")))
+                    assertTrue("Capsule keeps stretching beyond the trigger",
+                        device.findObject(By.desc("Release to refresh")).visibleBounds.height() > armedHeight + 4 * density)
+                }
                 val first = capture("$prefix-pull-armed.png")
                 SystemClock.sleep(300)
                 val held = capture("$prefix-pull-held.png")
@@ -233,6 +252,41 @@ class GlassRefreshPresentationTest {
                 settle()
                 assertEquals("Completed refresh collapses its gap", restingY,
                     device.findObject(By.text("Mail 0")).visibleBounds.top)
+            }
+        }
+    }
+
+    @Test fun runningRefreshDoesNotDelayListFlings() {
+        val dispatcher = NestedScrollDispatcher()
+        lateinit var scope: CoroutineScope
+        launch().use { scenario ->
+            scenario.onActivity { activity -> activity.setContent {
+                BondMailTheme(AppSettings(uiStyle = UiStyle.MIUIX)) {
+                    JsonStringsProvider("en") {
+                        scope = rememberCoroutineScope()
+                        ElasticRefreshContainer(true, {}, atTop = false) {
+                            Box(Modifier.fillMaxSize().nestedScroll(
+                                remember { object : NestedScrollConnection {} }, dispatcher))
+                        }
+                    }
+                }
+            } }
+            settle()
+            listOf(-3000f, 3000f).forEach { speed ->
+                val done = CountDownLatch(1)
+                var elapsed = Long.MAX_VALUE
+                var consumed = Velocity.Zero
+                instrumentation.runOnMainSync {
+                    scope.launch {
+                        val start = SystemClock.uptimeMillis()
+                        consumed = dispatcher.dispatchPreFling(Velocity(0f, speed))
+                        elapsed = SystemClock.uptimeMillis() - start
+                        done.countDown()
+                    }
+                }
+                assertTrue(done.await(2, TimeUnit.SECONDS))
+                assertEquals(Velocity.Zero, consumed)
+                assertTrue("List fling $speed waited $elapsed ms for the refresh header", elapsed < 100)
             }
         }
     }

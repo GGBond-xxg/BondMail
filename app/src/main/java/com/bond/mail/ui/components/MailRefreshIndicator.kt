@@ -1,7 +1,6 @@
 package com.bond.mail.ui.components
 
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.Canvas
@@ -11,7 +10,6 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -20,7 +18,6 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.unit.Dp
-import androidx.compose.material3.Text
 import com.bond.mail.ui.theme.BondCircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -55,17 +52,7 @@ internal fun MailRefreshIndicator(
             else ProgressBarRangeInfo(pullProgress.coerceIn(0f, 1f), 0f..1f)
     }
     if (LocalUiStyle.current == UiStyle.MIUIX) {
-        Column(indicator, horizontalAlignment = Alignment.CenterHorizontally) {
-            MiuixRefreshGlyph(refreshing, pullProgress)
-            if (!refreshing && pullProgress >= .8f) {
-                Text(
-                    tr(if (pullProgress >= 1f) "release_to_refresh_hint" else "pull_to_refresh_hint"),
-                    color = mailLoadingIndicatorColor(),
-                    style = MaterialTheme.typography.labelSmall,
-                    modifier = Modifier.height(20.dp),
-                )
-            }
-        }
+        MiuixRefreshGlyph(refreshing, pullProgress, indicator)
     } else {
         BondCircularProgressIndicator(modifier = indicator.size(28.dp), color = mailLoadingIndicatorColor(),
             strokeWidth = 2.5.dp, spinning = refreshing, progress = pullProgress)
@@ -74,14 +61,15 @@ internal fun MailRefreshIndicator(
 
 internal fun mailRefreshIndicatorHeight(style: UiStyle, refreshing: Boolean, progress: Float): Dp =
     if (style != UiStyle.MIUIX || refreshing) 28.dp
-    else miuixPullGlyphHeight(progress) + if (progress >= .8f) 20.dp else 0.dp
+    else miuixPullGlyphHeight(progress)
 
 private fun miuixPullGlyphHeight(progress: Float): Dp =
-    (24f + 24f * ((progress.coerceIn(0f, 1f) - .35f) / .65f).coerceIn(0f, 1f)).dp
+    // Keep stretching past the refresh threshold; the container bounds the pull distance.
+    (24f + 48f * (progress.coerceAtLeast(0f) - .35f).coerceAtLeast(0f)).dp
 
 /** Application-owned refresh glyph: finger-stretched capsule, then a ring with an orbiting dot. */
 @Composable
-private fun MiuixRefreshGlyph(refreshing: Boolean, pullProgress: Float) {
+private fun MiuixRefreshGlyph(refreshing: Boolean, pullProgress: Float, modifier: Modifier) {
     val color = mailLoadingIndicatorColor()
     val rotation = if (refreshing && bondMotionEnabled()) {
         val angle by rememberInfiniteTransition(label = "miuix-refresh").animateFloat(
@@ -89,7 +77,7 @@ private fun MiuixRefreshGlyph(refreshing: Boolean, pullProgress: Float) {
         )
         angle
     } else 0f
-    Canvas(Modifier.width(28.dp).height(if (refreshing) 28.dp else miuixPullGlyphHeight(pullProgress))) {
+    Canvas(modifier.width(28.dp).height(if (refreshing) 28.dp else miuixPullGlyphHeight(pullProgress))) {
         val stroke = 1.8.dp.toPx()
         val diameter = PullToRefreshDefaults.circleSize.toPx()
         val left = (size.width - diameter) / 2f

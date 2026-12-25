@@ -1088,6 +1088,7 @@ internal fun ElasticRefreshContainer(
     var returnGeneration by remember { mutableStateOf(0) }
     var thresholdHapticSent by remember { mutableStateOf(false) }
     var previousRefreshing by remember { mutableStateOf(false) }
+    var userDragging by remember { mutableStateOf(false) }
     val latestRefreshing by rememberUpdatedState(refreshing)
     val latestAtTop by rememberUpdatedState(atTop)
     val latestOnRefresh by rememberUpdatedState(onRefresh)
@@ -1103,6 +1104,12 @@ internal fun ElasticRefreshContainer(
 
     suspend fun settle(target: Float, keepIndicator: Boolean = false) {
         val generation = ++returnGeneration
+        if (abs(pullOffsetPx - target) < .5f) {
+            pullOffsetPx = target
+            returning = false
+            keepIndicatorDuringReturn = false
+            return
+        }
         returning = true
         keepIndicatorDuringReturn = keepIndicator
         try {
@@ -1130,6 +1137,10 @@ internal fun ElasticRefreshContainer(
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
                 if (!latestEnabled) return Offset.Zero
+                if (source == NestedScrollSource.UserInput) {
+                    userDragging = true
+                    interruptReturn()
+                }
                 if (available.y < 0f && pullOffsetPx > 0f) {
                     if (source == NestedScrollSource.UserInput) interruptReturn()
                     val consumedY = available.y.coerceAtLeast(-pullOffsetPx)
@@ -1169,14 +1180,15 @@ internal fun ElasticRefreshContainer(
             }
 
             override suspend fun onPreFling(available: Velocity): Velocity {
+                userDragging = false
                 if (!latestEnabled) return Velocity.Zero
+                // With no pulled header, both fling directions belong to the list immediately.
+                // Even a zero-distance settle suspends until its animation ends.
+                if (pullOffsetPx <= 0f) return Velocity.Zero
                 if (latestRefreshing) {
-                    // An upward fling must still be able to leave the top after collapsing
-                    // the header. A downward pull joins the running refresh and settles back.
-                    if (available.y < 0f && pullOffsetPx <= 0f) return Velocity.Zero
-                    val hadPull = pullOffsetPx > 0f
+                    // A pulled header joins the running refresh without starting another request.
                     settle(if (latestAtTop) refreshHoldPx else 0f, keepIndicator = true)
-                    return if (hadPull) Velocity(0f, available.y) else Velocity.Zero
+                    return Velocity(0f, available.y)
                 }
                 if (pullOffsetPx <= 0f) return Velocity.Zero
                 val shouldRefresh = pullOffsetPx >= triggerPx
@@ -1193,13 +1205,15 @@ internal fun ElasticRefreshContainer(
         }
     }
 
-    LaunchedEffect(refreshing, atTop) {
+    LaunchedEffect(refreshing, atTop, userDragging) {
         val completedRefresh = previousRefreshing && !refreshing
         previousRefreshing = refreshing
         // Visibility follows the viewport, not a latch lasting for the whole network request.
         // Returning to the first row must reveal an ongoing refresh again.
         if (refreshing && atTop) {
-            settle(refreshHoldPx, keepIndicator = true)
+            // Do not animate the viewport underneath a finger returning to the first row.
+            // An actual pull settles in onPreFling; a normal return reveals the header here.
+            if (!userDragging && !returning) settle(refreshHoldPx, keepIndicator = true)
         } else if (pullOffsetPx > 0f && (refreshing || completedRefresh)) {
             settle(0f, keepIndicator = true)
         }
@@ -1224,7 +1238,7 @@ internal fun ElasticRefreshContainer(
             content()
         }
         if (indicatorVisible) {
-            val progress = (pullOffsetPx / triggerPx).coerceIn(0f, 1f)
+            val progress = (pullOffsetPx / triggerPx).coerceAtLeast(0f)
             val spinning = refreshing || keepIndicatorDuringReturn
             val indicatorHeight = com.bond.mail.ui.components.mailRefreshIndicatorHeight(
                 LocalUiStyle.current, spinning, progress,
