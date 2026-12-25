@@ -8,6 +8,7 @@ import com.bond.mail.data.settings.MailDisplayMode
 import com.bond.mail.ui.components.SenderIconDialog
 import com.bond.mail.ui.components.MailDisplayModeDialog
 import com.bond.mail.ui.components.MailDocumentProgressIndicator
+import com.bond.mail.ui.components.MailTransientErrorNotice
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Category
 
@@ -249,6 +250,7 @@ fun DetailScreen(
         mutableStateOf(initialMessage == null || initialMessage.needsBodyRefresh())
     }
     var bodyLoadFailed by remember(messageId) { mutableStateOf(false) }
+    var bodyLoadNoticeVisible by remember(messageId) { mutableStateOf(false) }
     var bodyLoadFailure by remember(messageId) { mutableStateOf<com.bond.mail.data.model.UiFailure?>(null) }
     var bodyRetryToken by remember(messageId) { mutableStateOf(0) }
     var renderRetryToken by remember(messageId) { mutableStateOf(0) }
@@ -513,6 +515,7 @@ fun DetailScreen(
         val needsBody = stableItem.needsBodyRefresh()
         bodyLoading = needsBody
         bodyLoadFailed = false
+        bodyLoadNoticeVisible = false
         bodyLoadFailure = null
         val submitOpenSeenIntent = shouldMarkSeenOnOpen && !openSeenIntentSubmitted
         if (submitOpenSeenIntent) openSeenIntentSubmitted = true
@@ -530,10 +533,12 @@ fun DetailScreen(
                 if (opened.hasDisplayBody()) latestOnMessageSnapshot(opened)
             } else if (needsBody) {
                 bodyLoadFailed = true
+                bodyLoadNoticeVisible = true
             }
         }.onFailure { failure ->
             if (failure is CancellationException) throw failure
             bodyLoadFailure = container.repository.failure(failure)
+            bodyLoadNoticeVisible = true
             if (needsBody) bodyLoadFailed = true
         }
         bodyLoading = false
@@ -675,48 +680,17 @@ fun DetailScreen(
             }
 
             bodyLoadFailed && !hasDisplayBody -> {
-                Box(Modifier.fillMaxSize()) {
-                    // Keep the cached subject/sender and list preview visible. A transient IMAP
-                    // error should not replace the opened mail with an unrelated blank page.
-                    MailDocumentPlaceholder(
-                        showProgress = false,
-                        header = mailHeader,
-                        headerLayout = headerLayout,
-                        previewText = previewText,
-                        topContentInset = messageContentTopInset,
-                        headerContentVisible = true,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                    Surface(
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .navigationBarsPadding()
-                            .padding(start = 24.dp, end = 24.dp, bottom = 96.dp),
-                        shape = RoundedCornerShape(18.dp),
-                        color = MaterialTheme.colorScheme.errorContainer,
-                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                        tonalElevation = 0.dp,
-                        shadowElevation = 4.dp,
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Text(
-                                text = bodyLoadFailure?.let { tr(it.key, *it.args.toTypedArray()) }
-                                    ?: tr("error_connection_failed"),
-                                modifier = Modifier.weight(1f),
-                                fontSize = 13.sp,
-                                lineHeight = 18.sp,
-                            )
-                            BondTextAction(
-                                text = tr("retry"),
-                                onClick = { bodyRetryToken += 1 },
-                            )
-                        }
-                    }
-                }
+                // Keep the cached header and preview after a failed load. Feedback lives at the
+                // top of the reader, away from the translation stack and bottom action dock.
+                MailDocumentPlaceholder(
+                    showProgress = false,
+                    header = mailHeader,
+                    headerLayout = headerLayout,
+                    previewText = previewText,
+                    topContentInset = messageContentTopInset,
+                    headerContentVisible = true,
+                    modifier = Modifier.fillMaxSize(),
+                )
             }
 
             else -> {
@@ -929,7 +903,11 @@ fun DetailScreen(
                         BondPopupMenu(
                             expanded = moreOpen,
                             onDismissRequest = { moreOpen = false },
-                            entries = listOf(
+                            entries = listOfNotNull(
+                                if (bodyLoadFailed) BondMenuEntry(
+                                    text = tr("retry"), icon = Icons.Default.RestartAlt,
+                                    onClick = { moreOpen = false; bodyRetryToken += 1 },
+                                ) else null,
                                 BondMenuEntry(text = tr("mail_display_title"), icon = Icons.Outlined.Tune, onClick = { moreOpen = false; displayModeOpen = true }),
                                 BondMenuEntry(text = tr("mail_zoom_in"), icon = Icons.Default.ZoomIn, onClick = { moreOpen = false; activeMailWebView?.zoomMailBodyBy(1.25f) }),
                                 BondMenuEntry(text = tr("mail_zoom_out"), icon = Icons.Default.ZoomOut, onClick = { moreOpen = false; activeMailWebView?.zoomMailBodyBy(0.8f) }),
@@ -1024,6 +1002,15 @@ fun DetailScreen(
                     .bottomDockOffset(bottomChromeOffset),
             )
         }
+        MailTransientErrorNotice(
+            message = if (bodyLoadNoticeVisible) bodyLoadFailure?.let { tr(it.key, *it.args.toTypedArray()) }
+                ?: tr("error_connection_failed") else null,
+            onDismiss = { bodyLoadNoticeVisible = false },
+            onRetry = { bodyRetryToken += 1 },
+            modifier = Modifier.align(Alignment.TopCenter)
+                .padding(top = statusBarInset + 10.dp, start = 16.dp, end = 16.dp),
+            backdrop = glassBackdrop.takeIf { glassEnabled },
+        )
     }
 
     BondDialogHost(confirmDelete) {

@@ -1,10 +1,17 @@
 package com.bond.mail
 
+import android.graphics.Bitmap
+import android.os.SystemClock
+import android.view.InputDevice
+import android.view.MotionEvent
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
@@ -15,106 +22,219 @@ import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import com.bond.mail.data.settings.AppSettings
 import com.bond.mail.data.settings.UiStyle
+import com.bond.mail.ui.components.MailTransientErrorNotice
 import com.bond.mail.ui.i18n.JsonStringsProvider
 import com.bond.mail.ui.screens.ElasticRefreshContainer
 import com.bond.mail.ui.theme.BondMailTheme
+import com.bond.mail.ui.theme.BondTextAction
+import com.bond.mail.ui.theme.bondSurfaces
+import androidx.compose.material3.MaterialTheme
 import org.junit.Assert.*
 import org.junit.Test
+import java.io.File
 
 class GlassRefreshPresentationTest {
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val device = UiDevice.getInstance(instrumentation)
+
+    private fun settle() {
+        instrumentation.waitForIdleSync()
+        SystemClock.sleep(350)
+    }
+
+    private fun touch(time: Long, action: Int, y: Float) {
+        val event = MotionEvent.obtain(time, SystemClock.uptimeMillis(), action, device.displayWidth / 2f, y, 0)
+        event.source = InputDevice.SOURCE_TOUCHSCREEN
+        try { assertTrue(instrumentation.uiAutomation.injectInputEvent(event, true)) }
+        finally { event.recycle() }
+    }
+
+    private fun capture(name: String): Bitmap {
+        val bitmap = instrumentation.uiAutomation.takeScreenshot()
+        File(instrumentation.targetContext.getExternalFilesDir(null), name).outputStream().use {
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
+        }
+        return bitmap
+    }
+
+    private fun clickText(label: String) {
+        if (android.os.Build.VERSION.SDK_INT >= 33) instrumentation.uiAutomation.clearCache()
+        fun find(node: android.view.accessibility.AccessibilityNodeInfo?): android.view.accessibility.AccessibilityNodeInfo? {
+            if (node == null) return null
+            if (node.text?.toString() == label) return node
+            repeat(node.childCount) { find(node.getChild(it))?.let { found -> return found } }
+            return null
+        }
+        var node = find(instrumentation.uiAutomation.rootInActiveWindow)
+        var clicked = false
+        while (node != null && !clicked) {
+            clicked = node.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
+            node = node.parent
+        }
+        assertTrue("Missing or inactive action: $label", clicked)
+    }
+
+    private fun launch(): ActivityScenario<MainActivity> {
+        instrumentation.uiAutomation.executeShellCommand("cmd statusbar collapse").close()
+        val scenario = ActivityScenario.launch(MainActivity::class.java)
+        var installed = false
+        val deadline = SystemClock.uptimeMillis() + 20_000
+        while (!installed && SystemClock.uptimeMillis() < deadline) {
+            scenario.onActivity { installed = MainActivity::class.java.getDeclaredField("contentInstalled")
+                .apply { isAccessible = true }.getBoolean(it) }
+            if (!installed) SystemClock.sleep(100)
+        }
+        assertTrue(installed)
+        return scenario
+    }
+
     @Test fun pullThresholdAndRefreshLifecycle() {
-        val instrumentation = InstrumentationRegistry.getInstrumentation()
-        val device = UiDevice.getInstance(instrumentation)
         var refreshing by mutableStateOf(false)
         var style by mutableStateOf(UiStyle.LIQUID_GLASS)
         var refreshCount = 0
+        var resetIndex by mutableIntStateOf(0)
         var density = 1f
-        fun settle() {
-            instrumentation.waitForIdleSync()
-            android.os.SystemClock.sleep(350)
-        }
-        fun touch(time: Long, action: Int, y: Float) {
-            val event = android.view.MotionEvent.obtain(time, android.os.SystemClock.uptimeMillis(),
-                action, device.displayWidth / 2f, y, 0)
-            event.source = android.view.InputDevice.SOURCE_TOUCHSCREEN
-            try { assertTrue(instrumentation.uiAutomation.injectInputEvent(event, true)) }
-            finally { event.recycle() }
-        }
-        fun capture(name: String) {
-            val bitmap = instrumentation.uiAutomation.takeScreenshot()
-            try {
-                java.io.File(instrumentation.targetContext.getExternalFilesDir(null), name)
-                    .outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
-            } finally { bitmap.recycle() }
-        }
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            var installed = false
-            val deadline = android.os.SystemClock.uptimeMillis() + 20_000
-            while (!installed && android.os.SystemClock.uptimeMillis() < deadline) {
-                scenario.onActivity { installed = MainActivity::class.java.getDeclaredField("contentInstalled")
-                    .apply { isAccessible = true }.getBoolean(it) }
-                if (!installed) android.os.SystemClock.sleep(100)
-            }
-            assertTrue(installed)
+        launch().use { scenario ->
             scenario.onActivity { activity -> activity.setContent {
-                BondMailTheme(AppSettings(uiStyle = style)) {
-                    density = LocalDensity.current.density
-                    JsonStringsProvider("en") {
-                        ElasticRefreshContainer(refreshing, { refreshCount++; refreshing = true },
-                            modifier = Modifier.fillMaxSize(), indicatorTop = 80.dp) {
-                            LazyColumn(Modifier.fillMaxSize(), overscrollEffect = null,
-                                contentPadding = PaddingValues(top = 80.dp)) {
-                                items(30) { Text("Mail $it", Modifier.fillMaxWidth().height(64.dp)) }
+                key(style, resetIndex) {
+                    BondMailTheme(AppSettings(uiStyle = style)) {
+                        density = LocalDensity.current.density
+                        JsonStringsProvider("en") {
+                            val list = rememberLazyListState()
+                            Surface(color = MaterialTheme.bondSurfaces.page) {
+                                ElasticRefreshContainer(refreshing, { refreshCount++; refreshing = true },
+                                    modifier = Modifier.fillMaxSize(), indicatorTop = 80.dp,
+                                    atTop = !list.canScrollBackward) {
+                                    LazyColumn(state = list, modifier = Modifier.fillMaxSize(), overscrollEffect = null,
+                                        contentPadding = PaddingValues(top = 80.dp)) {
+                                        items(30) { Text("Mail $it", Modifier.fillMaxWidth().height(64.dp)) }
+                                    }
+                                }
                             }
                         }
                     }
                 }
             } }
-            settle()
-            val restingY = device.findObject(By.text("Mail 0")).visibleBounds.top
-            val startY = 180f * density
-            val shortTime = android.os.SystemClock.uptimeMillis()
-            touch(shortTime, android.view.MotionEvent.ACTION_DOWN, startY)
-            repeat(8) { step ->
-                touch(shortTime, android.view.MotionEvent.ACTION_MOVE, startY + (step + 1) * 10 * density)
-                android.os.SystemClock.sleep(16)
-            }
-            settle()
-            capture("glass-pull-partial.png")
-            assertTrue(device.findObject(By.text("Mail 0")).visibleBounds.top > restingY)
-            touch(shortTime, android.view.MotionEvent.ACTION_UP, startY + 80 * density)
-            settle()
-            instrumentation.runOnMainSync { assertEquals(0, refreshCount) }
-            assertEquals(restingY, device.findObject(By.text("Mail 0")).visibleBounds.top)
+            UiStyle.entries.forEach { current ->
+                instrumentation.runOnMainSync { style = current; refreshing = false; refreshCount = 0 }
+                settle()
+                val prefix = current.name.lowercase()
+                instrumentation.sendStatus(2, android.os.Bundle().apply { putString("stage", "$prefix-refresh") })
+                val restingY = device.findObject(By.text("Mail 0")).visibleBounds.top
+                val startY = 180f * density
+                val shortTime = SystemClock.uptimeMillis()
+                touch(shortTime, MotionEvent.ACTION_DOWN, startY)
+                repeat(8) { step ->
+                    touch(shortTime, MotionEvent.ACTION_MOVE, startY + (step + 1) * 10 * density)
+                    SystemClock.sleep(16)
+                }
+                settle()
+                capture("$prefix-pull-partial.png").recycle()
+                touch(shortTime, MotionEvent.ACTION_UP, startY + 80 * density)
+                settle()
+                instrumentation.runOnMainSync { assertEquals(0, refreshCount) }
+                assertEquals(restingY, device.findObject(By.text("Mail 0")).visibleBounds.top)
 
-            val fullTime = android.os.SystemClock.uptimeMillis()
-            touch(fullTime, android.view.MotionEvent.ACTION_DOWN, startY)
-            repeat(24) { step ->
-                touch(fullTime, android.view.MotionEvent.ACTION_MOVE, startY + (step + 1) * 16 * density)
-                android.os.SystemClock.sleep(16)
+                val fullTime = SystemClock.uptimeMillis()
+                touch(fullTime, MotionEvent.ACTION_DOWN, startY)
+                repeat(24) { step ->
+                    touch(fullTime, MotionEvent.ACTION_MOVE, startY + (step + 1) * 16 * density)
+                    SystemClock.sleep(16)
+                }
+                settle()
+                assertTrue(device.hasObject(By.desc("Release to refresh")))
+                val first = capture("$prefix-pull-armed.png")
+                SystemClock.sleep(300)
+                val held = capture("$prefix-pull-held.png")
+                try {
+                    val width = (180 * density).toInt().coerceAtMost(first.width)
+                    val height = (120 * density).toInt()
+                    val x = (first.width - width) / 2
+                    val y = (80 * density).toInt()
+                    val a = Bitmap.createBitmap(first, x, y, width, height)
+                    val b = Bitmap.createBitmap(held, x, y, width, height)
+                    try { assertTrue("$current must not spin while the finger is held", a.sameAs(b)) }
+                    finally { a.recycle(); b.recycle() }
+                } finally { first.recycle(); held.recycle() }
+                instrumentation.runOnMainSync { assertEquals(0, refreshCount) }
+                touch(fullTime, MotionEvent.ACTION_UP, startY + 384 * density)
+                assertTrue(device.wait(Until.hasObject(By.desc("Refreshing…")), 3_000))
+                settle()
+                instrumentation.runOnMainSync { assertEquals(1, refreshCount) }
+                assertEquals(restingY + 56 * density,
+                    device.findObject(By.text("Mail 0")).visibleBounds.top.toFloat(), 2f)
+                capture("$prefix-pull-loading.png").recycle()
+
+                val scrollTime = SystemClock.uptimeMillis()
+                touch(scrollTime, MotionEvent.ACTION_DOWN, 350 * density)
+                repeat(16) { step ->
+                    touch(scrollTime, MotionEvent.ACTION_MOVE, (350 - (step + 1) * 16) * density)
+                    SystemClock.sleep(16)
+                }
+                touch(scrollTime, MotionEvent.ACTION_UP, 94 * density)
+                assertTrue(device.wait(Until.gone(By.desc("Refreshing…")), 2_000))
+                instrumentation.runOnMainSync { assertTrue("Sync still runs after its header scrolls away", refreshing) }
+                settle()
+                assertFalse(device.hasObject(By.text("Mail 0")))
+                capture("$prefix-refresh-scrolled.png").recycle()
+                instrumentation.runOnMainSync { refreshing = false }
+                settle()
+                instrumentation.runOnMainSync { refreshing = true }
+                settle()
+                assertFalse("Programmatic refresh must not expand over a scrolled list",
+                    device.hasObject(By.desc("Refreshing…")))
+                instrumentation.runOnMainSync { refreshing = false; resetIndex++ }
+                settle()
+                instrumentation.runOnMainSync { refreshing = true }
+                assertTrue(device.wait(Until.hasObject(By.desc("Refreshing…")), 2_000))
+                settle()
+                instrumentation.runOnMainSync { refreshing = false }
+                assertTrue(device.wait(Until.gone(By.desc("Refreshing…")), 2_000))
+                settle()
+                assertEquals("Completed refresh collapses its gap", restingY,
+                    device.findObject(By.text("Mail 0")).visibleBounds.top)
             }
-            settle()
-            capture("glass-pull-armed.png")
-            instrumentation.runOnMainSync { assertEquals("Holding only animates; release commits refresh", 0, refreshCount) }
-            touch(fullTime, android.view.MotionEvent.ACTION_UP, startY + 384 * density)
-            assertTrue(device.wait(Until.hasObject(By.desc("Refreshing…")), 3_000))
-            settle()
-            instrumentation.runOnMainSync { assertEquals(1, refreshCount) }
-            assertEquals("Refresh keeps a 56dp gap", restingY + 56 * density,
-                device.findObject(By.text("Mail 0")).visibleBounds.top.toFloat(), 2f)
-            capture("glass-pull-loading.png")
-            instrumentation.runOnMainSync { refreshing = false }
-            settle()
-            assertTrue(device.wait(Until.gone(By.desc("Refreshing…")), 2_000))
-            assertEquals("Completed refresh fully collapses", restingY,
-                device.findObject(By.text("Mail 0")).visibleBounds.top)
-            instrumentation.runOnMainSync { style = UiStyle.MIUIX; refreshing = true }
-            settle()
-            android.os.SystemClock.sleep(700)
-            assertFalse("Miuix refresh has no visible status text", device.hasObject(By.textContains("refresh")))
-            assertFalse(device.hasObject(By.textContains("Refresh")))
-            capture("miuix-pull-loading.png")
-            instrumentation.runOnMainSync { refreshing = false }
+        }
+    }
+
+    @Test fun transientReaderNoticeStaysAtTopAndDismisses() {
+        var message by mutableStateOf<String?>(null)
+        var style by mutableStateOf(UiStyle.MATERIAL3)
+        var retried = 0
+        val text = "Google connection timed out. Retry."
+        launch().use { scenario ->
+            scenario.onActivity { activity -> activity.setContent {
+                BondMailTheme(AppSettings(uiStyle = style)) {
+                    JsonStringsProvider("en") {
+                        Surface(color = MaterialTheme.bondSurfaces.page) {
+                            Box(Modifier.fillMaxSize()) {
+                                BondTextAction(text = "Translate", onClick = {},
+                                    modifier = Modifier.align(Alignment.BottomEnd).padding(bottom = 110.dp))
+                                MailTransientErrorNotice(message, { message = null },
+                                    Modifier.align(Alignment.TopCenter).padding(top = 50.dp, start = 16.dp, end = 16.dp),
+                                    onRetry = { retried++; message = null })
+                            }
+                        }
+                    }
+                }
+            } }
+            UiStyle.entries.forEach { current ->
+                instrumentation.sendStatus(2, android.os.Bundle().apply { putString("stage", "${current.name}-notice") })
+                instrumentation.runOnMainSync { style = current; message = text }
+                assertTrue(device.wait(Until.hasObject(By.text(text)), 2_000))
+                settle()
+                val notice = device.findObject(By.text(text)).visibleBounds
+                val translate = device.findObject(By.text("Translate")).visibleBounds
+                assertTrue("Notice must remain above the floating translation action", notice.bottom < translate.top)
+                capture("${current.name.lowercase()}-reader-notice.png").recycle()
+                assertTrue("Notice automatically expires", device.wait(Until.gone(By.text(text)), 4_000))
+                instrumentation.runOnMainSync { message = text }
+                assertTrue(device.wait(Until.hasObject(By.text("Retry")), 2_000))
+                settle()
+                clickText("Retry")
+                assertTrue(device.wait(Until.gone(By.text(text)), 2_000))
+            }
+            instrumentation.runOnMainSync { assertEquals(3, retried) }
         }
     }
 }

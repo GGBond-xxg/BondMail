@@ -140,7 +140,7 @@ import com.bond.mail.ui.HomeViewModel
 import com.bond.mail.ui.components.ExpandingSearchOverlay
 import com.bond.mail.ui.motion.animateChromeOffset
 import com.bond.mail.ui.components.MainPageTopBar
-import com.bond.mail.ui.components.MailErrorNotice
+import com.bond.mail.ui.components.MailTransientErrorNotice
 import com.bond.mail.ui.components.TopActionButton
 import com.bond.mail.ui.components.MailContentDefaults
 import com.bond.mail.ui.components.groupedItemModifier
@@ -268,14 +268,6 @@ fun HomeScreen(
         failureText?.let { message ->
             topNotice = message
             viewModel.clearError()
-        }
-    }
-    // Clearing the consumed error changes failureText and cancels its effect. Keep the
-    // dismissal timer keyed to the displayed notice so that cancellation cannot leave it stuck.
-    LaunchedEffect(topNotice) {
-        if (topNotice != null) {
-            delay(com.bond.mail.ui.components.TRANSIENT_MESSAGE_DURATION_MS)
-            topNotice = null
         }
     }
 
@@ -462,6 +454,7 @@ fun HomeScreen(
         )
         ElasticRefreshContainer(
             refreshing = busy,
+            atTop = !listState.canScrollBackward,
             onRefresh = viewModel::refresh,
             enabled = !inSelectionMode,
             modifier = Modifier.fillMaxSize(),
@@ -935,21 +928,15 @@ fun HomeScreen(
             onTransformActivityChanged = { active -> searchTransformActive = active },
         )
 
-        AnimatedVisibility(
-            visible = topNotice != null,
+        MailTransientErrorNotice(
+            message = topNotice,
+            onDismiss = { topNotice = null },
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .statusBarsPadding()
                 .padding(horizontal = 16.dp, vertical = 10.dp),
-            enter = slideInVertically(initialOffsetY = { -it }) + fadeIn(tween(160)),
-            exit = slideOutVertically(targetOffsetY = { -it }) + fadeOut(tween(120)),
-        ) {
-            MailErrorNotice(
-                message = topNotice.orEmpty(),
-                onDismiss = { topNotice = null },
-                backdrop = glassBackdrop.takeIf { glassEnabled },
-            )
-        }
+            backdrop = glassBackdrop.takeIf { glassEnabled },
+        )
 
         BondDialogHost(confirmDeleteSelection) {
             BondAlertDialog(
@@ -1083,6 +1070,7 @@ internal fun ElasticRefreshContainer(
     modifier: Modifier = Modifier,
     indicatorTop: Dp = 0.dp,
     indicatorContentInset: Dp = 0.dp,
+    atTop: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     // Miuix 0.9.5's native refresh container consumes every scroll while refreshing.
@@ -1099,6 +1087,8 @@ internal fun ElasticRefreshContainer(
     var keepIndicatorDuringReturn by remember { mutableStateOf(false) }
     var returnGeneration by remember { mutableStateOf(0) }
     var thresholdHapticSent by remember { mutableStateOf(false) }
+    var refreshHeaderDismissed by remember { mutableStateOf(false) }
+    var previousRefreshing by remember { mutableStateOf(false) }
     val latestRefreshing by rememberUpdatedState(refreshing)
     val latestOnRefresh by rememberUpdatedState(onRefresh)
     val latestEnabled by rememberUpdatedState(enabled)
@@ -1140,7 +1130,12 @@ internal fun ElasticRefreshContainer(
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
                 if (!latestEnabled) return Offset.Zero
-                if (available.y < 0f && pullOffsetPx > 0f && !latestRefreshing) {
+                if (source == NestedScrollSource.UserInput && available.y < 0f && latestRefreshing) {
+                    // Let the refresh header scroll out with the first upward swipe. The sync
+                    // continues, but its indicator must not float over older mail rows.
+                    refreshHeaderDismissed = true
+                }
+                if (available.y < 0f && pullOffsetPx > 0f) {
                     if (source == NestedScrollSource.UserInput) interruptReturn()
                     val consumedY = available.y.coerceAtLeast(-pullOffsetPx)
                     pullOffsetPx = (pullOffsetPx + consumedY).coerceAtLeast(0f)
@@ -1179,9 +1174,16 @@ internal fun ElasticRefreshContainer(
 
             override suspend fun onPreFling(available: Velocity): Velocity {
                 if (!latestEnabled) return Velocity.Zero
-                if (latestRefreshing || pullOffsetPx <= 0f) return Velocity.Zero
+                if (latestRefreshing) {
+                    if (refreshHeaderDismissed && pullOffsetPx > 0f) settle(0f, keepIndicator = true)
+                    return Velocity.Zero
+                }
+                if (pullOffsetPx <= 0f) return Velocity.Zero
                 val shouldRefresh = pullOffsetPx >= triggerPx
-                if (shouldRefresh) latestOnRefresh()
+                if (shouldRefresh) {
+                    refreshHeaderDismissed = false
+                    latestOnRefresh()
+                }
                 settle(
                     target = if (shouldRefresh) refreshHoldPx else 0f,
                     keepIndicator = shouldRefresh,
@@ -1194,10 +1196,19 @@ internal fun ElasticRefreshContainer(
         }
     }
 
-    LaunchedEffect(refreshing) {
-        if (refreshing) settle(refreshHoldPx, keepIndicator = true)
-        if (!refreshing && pullOffsetPx > 0f) settle(0f, keepIndicator = true)
-        if (!refreshing) thresholdHapticSent = false
+    LaunchedEffect(refreshing, atTop) {
+        val completedRefresh = previousRefreshing && !refreshing
+        previousRefreshing = refreshing
+        if (refreshing && !atTop) refreshHeaderDismissed = true
+        if (refreshing && atTop && !refreshHeaderDismissed) {
+            settle(refreshHoldPx, keepIndicator = true)
+        } else if (pullOffsetPx > 0f && (refreshing || completedRefresh)) {
+            settle(0f, keepIndicator = true)
+        }
+        if (!refreshing) {
+            refreshHeaderDismissed = false
+            thresholdHapticSent = false
+        }
     }
 
     LaunchedEffect(enabled) {
@@ -1206,7 +1217,7 @@ internal fun ElasticRefreshContainer(
     }
 
     // Only the list viewport moves; the fixed app bar and bottom dock stay in place.
-    val indicatorVisible = refreshing || pullOffsetPx > 0f
+    val indicatorVisible = pullOffsetPx > 0f
     Box(modifier.nestedScroll(nestedScrollConnection)) {
         Box(
             modifier = Modifier
@@ -1217,12 +1228,15 @@ internal fun ElasticRefreshContainer(
         }
         if (indicatorVisible) {
             val progress = (pullOffsetPx / triggerPx).coerceIn(0f, 1f)
-            val spinning = refreshing || keepIndicatorDuringReturn || progress >= 1f
+            val spinning = refreshing || keepIndicatorDuringReturn
+            val indicatorHeight = com.bond.mail.ui.components.mailRefreshIndicatorHeight(
+                LocalUiStyle.current, spinning, progress,
+            )
             val refreshDescription = tr("refreshing")
             val indicatorModifier = Modifier.align(Alignment.TopCenter)
                     .padding(top = indicatorTop)
                     .offset {
-                        IntOffset(0, ((pullOffsetPx + with(density) { (indicatorContentInset - 28.dp).toPx() }) / 2f)
+                        IntOffset(0, ((pullOffsetPx + with(density) { (indicatorContentInset - indicatorHeight).toPx() }) / 2f)
                             .coerceAtLeast(0f).roundToInt())
                     }
                     .graphicsLayer {
