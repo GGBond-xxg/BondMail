@@ -673,5 +673,18 @@
   "body_cache_limit_count": "數量（封）",
   "body_cache_limit_default": "預設 100 封，所有帳號共用。",
   "body_cache_limit_range": "請輸入 1–10000 之間的整數",
-  "body_cache_limit_failed": "無法儲存，請重試"
+  "body_cache_limit_failed": "無法儲存，請重試",
+  "tablet_select_mail": "郵件內容",
+  "tablet_reader_hint": "選擇郵件後在此閱讀",
+  "tablet_manage_accounts": "管理信箱帳戶",
+  "tablet_welcome_desc": "新增帳號，開始收發郵件。",
+  "tablet_contacts_subtitle": "常用與往來",
+  "tablet_contacts_hint": "新增聯絡人，寫信更方便。",
+  "tablet_settings_subtitle": "帳號與偏好",
+  "switch_mailbox": "切換郵箱",
+  "cancel_translation": "取消翻譯",
+  "view_translation": "檢視譯文",
+  "tablet_reading_tools": "閱讀工具",
+  "tablet_translation_options": "翻譯選項",
+  "tablet_reset_page": "還原頁面"
 }

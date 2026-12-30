@@ -7,6 +7,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MailWebViewCacheTest {
+    @Test fun tabletDockClearanceScrollsWithDocumentAndDoesNotChangePhoneTail() = runBlocking {
+        suspend fun document(tail: Int) = prepare("sender@example.invalid", "<p>Last readable line</p>", bottomScrollInsetCssPx = tail)
+        val phone = document(24)
+        val tablet = document(104)
+        fun tailHeight(document: PreparedMailDocument): Double = renderedGeometry(document,
+            "return [document.getElementById('bondmail-scroll-tail').getBoundingClientRect().height];").getDouble(0)
+        assertEquals(24.0, tailHeight(phone), 1.0)
+        assertEquals(104.0, tailHeight(tablet), 1.0)
+    }
+
     @Test fun completeCathayPhoneRulesReflowNightStatementWithoutChangingDayCanvas() = runBlocking {
         val html = """<html><head><style>
             body{min-width:700px}.deviceWidth{width:700px!important}
@@ -678,6 +688,7 @@ class MailWebViewCacheTest {
         html: String,
         darkMode: Boolean = false,
         displayMode: com.bond.mail.data.settings.MailDisplayMode = com.bond.mail.data.settings.MailDisplayMode.AUTO,
+        bottomScrollInsetCssPx: Int = 24,
     ): PreparedMailDocument = MailWebViewCache.preparedDocument(
         key = "instrumentation-${System.nanoTime()}",
         html = html,
@@ -689,6 +700,7 @@ class MailWebViewCacheTest {
             recipient = "reader@example.com",
             dateLabel = "Today",
             avatarText = "T",
+            bottomScrollInsetCssPx = bottomScrollInsetCssPx,
         ),
         foregroundCss = "#202124",
         backgroundCss = if (darkMode) "#000000" else "#f7f7f7",

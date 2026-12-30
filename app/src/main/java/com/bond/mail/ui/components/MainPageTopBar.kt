@@ -29,6 +29,8 @@ import com.bond.mail.ui.theme.bondSurfaces
 @Composable
 internal fun MainPageTopBar(
     title: String,
+    subtitle: String? = null,
+    subtitleContent: (@Composable () -> Unit)? = null,
     onSearch: (() -> Unit)? = null,
     searchLabel: String = "",
     searchOverlayActive: Boolean = false,
@@ -36,16 +38,27 @@ internal fun MainPageTopBar(
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
-            BondBrandIcon()
+        if (!LocalTabletLayout.current) {
+            Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) { BondBrandIcon() }
         }
-        Text(title, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f)
-            // The transparent brand already has 8dp of space inside its slot.
-            .padding(
-                start = if (LocalUiStyle.current == UiStyle.LIQUID_GLASS) 4.dp else 0.dp,
-                end = if (LocalUiStyle.current == UiStyle.LIQUID_GLASS) GlassTopBarDefaults.TitleSpacing else 0.dp,
-            ),
-            maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (subtitle != null || subtitleContent != null) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(title, style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (subtitleContent != null) subtitleContent() else {
+                        Text(subtitle.orEmpty(), style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            } else {
+            Text(title, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f)
+                // The transparent brand already has 8dp of space inside its slot.
+                .padding(
+                    start = if (LocalUiStyle.current == UiStyle.LIQUID_GLASS) 4.dp else 0.dp,
+                    end = if (LocalUiStyle.current == UiStyle.LIQUID_GLASS) GlassTopBarDefaults.TitleSpacing else 0.dp,
+                ),
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
             if (onSearch != null) Box(Modifier.size(if (LocalUiStyle.current == UiStyle.LIQUID_GLASS) 48.dp else 44.dp)
                 .onGloballyPositioned { onSearchBoundsChanged(it.boundsInRoot()) }, contentAlignment = Alignment.Center) {

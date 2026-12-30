@@ -675,5 +675,18 @@
   "body_cache_limit_count": "Messages",
   "body_cache_limit_default": "Default: 100 · All accounts",
   "body_cache_limit_range": "Enter a number from 1 to 10000",
-  "body_cache_limit_failed": "Could not save. Please try again."
+  "body_cache_limit_failed": "Could not save. Please try again.",
+  "tablet_select_mail": "Reading pane",
+  "tablet_reader_hint": "Select a message to read here.",
+  "tablet_manage_accounts": "Manage accounts",
+  "tablet_welcome_desc": "Add an account to get started.",
+  "tablet_contacts_subtitle": "Saved and recent",
+  "tablet_contacts_hint": "Save contacts for quicker composing.",
+  "tablet_settings_subtitle": "Accounts and preferences",
+  "switch_mailbox": "Switch mailbox",
+  "cancel_translation": "Cancel translation",
+  "view_translation": "View translation",
+  "tablet_reading_tools": "Reading tools",
+  "tablet_translation_options": "Translation options",
+  "tablet_reset_page": "Reset view"
 }

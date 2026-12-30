@@ -675,5 +675,18 @@
   "body_cache_limit_count": "数量（封）",
   "body_cache_limit_default": "默认 100 封，所有账号共用。",
   "body_cache_limit_range": "请输入 1–10000 之间的整数",
-  "body_cache_limit_failed": "未能保存，请重试"
+  "body_cache_limit_failed": "未能保存，请重试",
+  "tablet_select_mail": "邮件内容",
+  "tablet_reader_hint": "选择邮件后在此阅读",
+  "tablet_manage_accounts": "管理邮箱账户",
+  "tablet_welcome_desc": "添加账号，开始收发邮件。",
+  "tablet_contacts_subtitle": "常用与往来",
+  "tablet_contacts_hint": "添加联系人，写信更方便。",
+  "tablet_settings_subtitle": "账号与偏好",
+  "switch_mailbox": "切换邮箱",
+  "cancel_translation": "取消翻译",
+  "view_translation": "查看译文",
+  "tablet_reading_tools": "阅读工具",
+  "tablet_translation_options": "翻译选项",
+  "tablet_reset_page": "还原页面"
 }

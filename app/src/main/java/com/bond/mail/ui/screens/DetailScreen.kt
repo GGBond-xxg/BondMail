@@ -15,6 +15,10 @@ import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.Close
+import com.bond.mail.ui.components.LocalTabletLayout
+import com.bond.mail.ui.components.TabletReaderActionBar
+import com.bond.mail.ui.components.TabletReaderTools
+import com.bond.mail.ui.components.TabletMailToolButton
 import com.bond.mail.ui.components.InlineMailTranslationState
 import com.bond.mail.ui.components.InlineTranslationSelectors
 import com.bond.mail.ui.components.rememberInlineMailTranslation
@@ -277,6 +281,10 @@ fun DetailScreen(
         reportFirstContentReady()
     }
     // Short mail can dismiss the floating actions without leaving an empty top app bar slot.
+    val tablet = LocalTabletLayout.current
+    var tabletFooterHeight by remember(messageId) { mutableIntStateOf(0) }
+    val tabletFooterInset = with(LocalDensity.current) { tabletFooterHeight.toDp() }
+    var translationOptionsOpen by remember(messageId) { mutableStateOf(false) }
     var chromeVisible by remember(messageId) { mutableStateOf(true) }
     var topChromeVisible by remember(messageId) { mutableStateOf(true) }
     var confirmDelete by remember(messageId) { mutableStateOf(false) }
@@ -646,6 +654,16 @@ fun DetailScreen(
     androidx.compose.runtime.SideEffect { sharedDock?.readerVisible = chromeVisible }
 
     val glassEnabled = LocalGlassEffects.current
+    val readerWidthPx = com.bond.mail.ui.components.LocalMailViewportWidthPx.current
+        ?: LocalWindowInfo.current.containerSize.width
+    val readerWidthDp = with(LocalDensity.current) { readerWidthPx.toDp() }
+    val showTabletPageReset = displayMode != MailDisplayMode.AUTO ||
+        abs((activeMailWebView?.mailBodyZoomController()?.factor ?: 1f) - 1f) > .01f
+    val tabletConditionalOrder = com.bond.mail.ui.components.rememberTabletConditionalToolOrder(messageId,
+        verificationCode != null, translation.displayed != null && !translation.busy, showTabletPageReset)
+    // Placement depends on pane capacity, not on which asynchronous action arrives first.
+    val inlineTabletTools = tablet && readerWidthDp >= 392.dp
+    val inlineTabletConditionalTools = readerWidthDp >= 536.dp
     val chromeBackdropEnabled = com.bond.mail.ui.theme.LocalTopChromeEffects.current
     val glassBackdrop = rememberLayerBackdrop()
     Box(modifier.fillMaxSize()) {
@@ -700,7 +718,10 @@ fun DetailScreen(
                 MailHtmlView(
                     cacheKey = "${item.id}:${item.htmlContentHash ?: MimeParser.hash(item.bodyText)}:${item.bodyParserVersion}:mode=$displayMode:icon=${mailHeader.avatarSvg.hashCode()}:retry=$renderRetryToken:translation=${translation.displayed?.html?.hashCode()}",
                     html = html,
-                    header = mailHeader,
+                    // Scroll clearance belongs to the HTML tail, never to the viewport: the
+                    // floating dock samples the document beneath it and the final line stays reachable.
+                    header = mailHeader.copy(bottomScrollInsetCssPx = if (tablet)
+                        (tabletFooterInset.value + 12f).roundToInt().coerceAtLeast(96) else 24),
                     headerLayout = headerLayout,
                     loadImages = loadImages,
                     // This inset scrolls with the document, leaving the full viewport available
@@ -715,8 +736,8 @@ fun DetailScreen(
                     onRemoteImagesChanged = { hasRemoteImages = it },
                     onExternalLink = { externalUrl = it },
                     onAttachmentClick = ::requestAttachment,
-                    onChromeVisibilityChanged = { visible -> chromeVisible = visible },
-                    onTopChromeVisibilityChanged = { visible -> topChromeVisible = visible },
+                    onChromeVisibilityChanged = { visible -> if (!tablet) chromeVisible = visible },
+                    onTopChromeVisibilityChanged = { visible -> if (!tablet) topChromeVisible = visible },
                     onContentScrollChanged = { scrollY ->
                         mailContentScrollY.intValue = scrollY.coerceAtLeast(0)
                     },
@@ -877,10 +898,36 @@ fun DetailScreen(
         ) {
             BondTopChrome(
                 visible = topChromeVisible,
+                immersiveOnTablet = true,
                 backdrop = glassBackdrop.takeIf { chromeBackdropEnabled },
                 modifier = Modifier.align(Alignment.TopCenter)
                     .onSizeChanged { measuredTopBarHeight = it.height },
             ) {
+                Column {
+                val tabletReaderTools: @Composable (Boolean, Boolean, Boolean) -> Unit = { inline, common, conditional ->
+                TabletReaderTools(
+                    inline = inline, showCommon = common, showConditional = conditional,
+                    conditionalOrder = tabletConditionalOrder,
+                    translation = translation, enabled = !bodyLoading && !bodyLoadFailed,
+                    onTranslationOptions = { translationOptionsOpen = true },
+                    verificationAction = if (verificationCode != null) ({ VerificationCodeAction(item, container, inlineTool = true) }) else null,
+                    resetAction = if (showTabletPageReset)
+                        ({ TabletMailToolButton(Icons.Default.RestartAlt, tr("tablet_reset_page"), iconOnly = true, onClick = {
+                            displayMode = MailDisplayMode.AUTO; activeMailWebView?.resetMailZoom()
+                        }) }) else null,
+                    readingEntries = listOfNotNull(
+                        if (hasRemoteImages && !loadImages) BondMenuEntry(tr("load_images_once"), {
+                            loadImages = true
+                            scope.launch { container.repository.allowRemoteImages(item.id) }
+                        }, icon = Icons.Default.Image) else null,
+                        if (hasPendingAttachments && !bodyLoading && downloadingAttachmentIndex == null) BondMenuEntry(tr("download_attachments"), ::openAttachments, icon = Icons.Default.AttachFile) else null,
+                        BondMenuEntry(tr("mail_display_title"), { displayModeOpen = true }, icon = Icons.Outlined.Tune),
+                        BondMenuEntry(tr("mail_zoom_in"), { activeMailWebView?.zoomMailBodyBy(1.25f) }, icon = Icons.Default.ZoomIn),
+                        BondMenuEntry(tr("mail_zoom_out"), { activeMailWebView?.zoomMailBodyBy(.8f) }, icon = Icons.Default.ZoomOut),
+                        BondMenuEntry(tr("tablet_reset_page"), { displayMode = MailDisplayMode.AUTO; activeMailWebView?.resetMailZoom() }, icon = Icons.Default.RestartAlt),
+                    ),
+                )
+                }
                 BondTopAppBar(
                     title = owningAccount?.displayName
                         ?.trim()
@@ -893,7 +940,8 @@ fun DetailScreen(
                         }
                     },
                     actions = {
-                        InlineTranslationSelectors(translation)
+                        if (!tablet) InlineTranslationSelectors(translation)
+                        if (inlineTabletTools) tabletReaderTools(true, true, inlineTabletConditionalTools)
                         BondIconButton(onClick = { scope.launch { container.repository.toggleStarred(item) } }) {
                             Icon(
                                 if (item.starred) Icons.Filled.Star else Icons.Outlined.StarBorder,
@@ -908,10 +956,10 @@ fun DetailScreen(
                                     text = tr("retry"), icon = Icons.Default.RestartAlt,
                                     onClick = { moreOpen = false; bodyRetryToken += 1 },
                                 ) else null,
-                                BondMenuEntry(text = tr("mail_display_title"), icon = Icons.Outlined.Tune, onClick = { moreOpen = false; displayModeOpen = true }),
-                                BondMenuEntry(text = tr("mail_zoom_in"), icon = Icons.Default.ZoomIn, onClick = { moreOpen = false; activeMailWebView?.zoomMailBodyBy(1.25f) }),
-                                BondMenuEntry(text = tr("mail_zoom_out"), icon = Icons.Default.ZoomOut, onClick = { moreOpen = false; activeMailWebView?.zoomMailBodyBy(0.8f) }),
-                                BondMenuEntry(text = tr("mail_zoom_reset"), icon = Icons.Default.RestartAlt, onClick = { moreOpen = false; activeMailWebView?.resetMailZoom() }),
+                                if (!tablet) BondMenuEntry(text = tr("mail_display_title"), icon = Icons.Outlined.Tune, onClick = { moreOpen = false; displayModeOpen = true }) else null,
+                                if (!tablet) BondMenuEntry(text = tr("mail_zoom_in"), icon = Icons.Default.ZoomIn, onClick = { moreOpen = false; activeMailWebView?.zoomMailBodyBy(1.25f) }) else null,
+                                if (!tablet) BondMenuEntry(text = tr("mail_zoom_out"), icon = Icons.Default.ZoomOut, onClick = { moreOpen = false; activeMailWebView?.zoomMailBodyBy(0.8f) }) else null,
+                                if (!tablet) BondMenuEntry(text = tr("mail_zoom_reset"), icon = Icons.Default.RestartAlt, onClick = { moreOpen = false; activeMailWebView?.resetMailZoom() }) else null,
                                 BondMenuEntry(text = tr("sender_icon_title"), icon = Icons.Outlined.Category, onClick = { moreOpen = false; senderIconOpen = true }),
                                 BondMenuEntry(text = tr("mail_tools_short"), icon = Icons.Default.Inbox, onClick = { moreOpen = false; toolsOpen = true }),
                                 BondMenuEntry(text = tr("ai_title"), icon = Icons.Default.Inbox, onClick = { moreOpen = false; aiOpen = true }),
@@ -960,11 +1008,21 @@ fun DetailScreen(
                         }
                     },
                 )
+                if (tablet && !inlineTabletTools) tabletReaderTools(false, true, true)
+                if (inlineTabletTools && !inlineTabletConditionalTools) tabletReaderTools(false, false, true)
+                if (inlineTabletTools && translation.busy) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp))
+                }
             }
+            if (tablet && translationOptionsOpen) BondAlertDialog(
+                onDismissRequest = { translationOptionsOpen = false },
+                title = { Text(tr("tablet_translation_options")) },
+                text = { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { InlineTranslationSelectors(translation, labeled = true) } },
+                confirmButton = { BondTextAction(tr("close"), { translationOptionsOpen = false }) },
+            )
 
             // One stack follows the bottom dock together. Content-dependent actions cannot
             // collide with translation status, the copy action, or the remote-image control.
-            Column(
+            if (!tablet) Column(
                 Modifier.align(Alignment.BottomCenter).widthIn(max = BottomDockDefaults.MaxWidth).navigationBarsPadding()
                     .padding(start = 12.dp, end = 12.dp, bottom = translationBottom),
                 horizontalAlignment = Alignment.End,
@@ -992,7 +1050,11 @@ fun DetailScreen(
             }
             // Standalone previews/tests can render the same component. The application instead
             // keeps its one dock above NavHost and only updates the registered actions above.
-            if (sharedDock == null) MessageActionDock(
+            if (tablet) TabletReaderActionBar(
+                ::reply, ::forward, ::share, { confirmDelete = true },
+                Modifier.align(Alignment.BottomCenter).onSizeChanged { tabletFooterHeight = it.height },
+            )
+            if (!tablet && sharedDock == null) MessageActionDock(
                 onReply = ::reply,
                 onForward = ::forward,
                 onShare = ::share,
@@ -1181,7 +1243,8 @@ internal fun MailHtmlView(
     val webViewLayerType = View.LAYER_TYPE_HARDWARE
     val density = androidx.compose.ui.platform.LocalDensity.current
     val fontScale = density.fontScale.coerceIn(0.75f, 2.50f)
-    val windowWidthPx = LocalWindowInfo.current.containerSize.width
+    val windowWidthPx = com.bond.mail.ui.components.LocalMailViewportWidthPx.current
+        ?: LocalWindowInfo.current.containerSize.width
     val viewportWidthCssPx = (windowWidthPx / density.density).roundToInt().coerceAtLeast(240)
     // WebView scroll callbacks report physical pixels, while the HTML spacer is expressed in
     // density-independent CSS pixels. Convert the chrome thresholds to device pixels so the app
@@ -1225,6 +1288,7 @@ internal fun MailHtmlView(
         cacheKey,
         senderDomain,
         header.attachments,
+        header.bottomScrollInsetCssPx,
         foregroundCss,
         backgroundCss,
         linkCss,
@@ -1247,6 +1311,7 @@ internal fun MailHtmlView(
             append("|sender=").append(header.senderName.hashCode())
             append("|avatar=").append(header.avatarSvg.hashCode())
             append("|attachments=").append(header.attachments.hashCode())
+            append("|bottom=").append(header.bottomScrollInsetCssPx)
             append("|fg=").append(foregroundCss)
             append("|bg=").append(backgroundCss)
             append("|link=").append(linkCss)
@@ -1268,6 +1333,7 @@ internal fun MailHtmlView(
         cacheKey,
         senderDomain,
         header.attachments,
+        header.bottomScrollInsetCssPx,
         foregroundCss,
         backgroundCss,
         linkCss,
@@ -1308,6 +1374,7 @@ internal fun MailHtmlView(
         cacheKey,
         senderDomain,
         header.attachments,
+        header.bottomScrollInsetCssPx,
         foregroundCss,
         backgroundCss,
         linkCss,
@@ -1366,6 +1433,7 @@ internal fun MailHtmlView(
         cacheKey,
         senderDomain,
         header.attachments,
+        header.bottomScrollInsetCssPx,
         foregroundCss,
         backgroundCss,
         linkCss,
@@ -2030,7 +2098,8 @@ internal fun rememberSettledMailTopBarHeight(measuredHeightPx: Int): Int {
 @Composable
 internal fun rememberMailHeaderLayout(subject: String): MailHeaderLayout {
     val density = LocalDensity.current
-    val windowWidthPx = LocalWindowInfo.current.containerSize.width
+    val windowWidthPx = com.bond.mail.ui.components.LocalMailViewportWidthPx.current
+        ?: LocalWindowInfo.current.containerSize.width
     val textMeasurer = rememberTextMeasurer()
     val availableWidthPx = with(density) {
         // Match the subject to the sender avatar edge: 12 dp document gutters plus header

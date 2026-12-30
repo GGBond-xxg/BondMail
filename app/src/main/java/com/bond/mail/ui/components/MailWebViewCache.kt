@@ -26,6 +26,7 @@ internal data class MailWebHeader(
     val monetBrandIcons: Boolean = true,
     val attachments: List<MailAttachmentInfo> = emptyList(),
     val tableScrollHint: String = "",
+    val bottomScrollInsetCssPx: Int = 24,
 )
 
 internal enum class MailDocumentLayout {
@@ -1022,7 +1023,7 @@ internal object MailWebViewCache {
               }
               #bondmail-scroll-tail{
                 display:block!important;width:1px!important;min-width:1px!important;
-                height:24px!important;min-height:24px!important;
+                height:${header.bottomScrollInsetCssPx.coerceIn(24, 320)}px!important;min-height:${header.bottomScrollInsetCssPx.coerceIn(24, 320)}px!important;
                 margin:0!important;padding:0!important;pointer-events:none!important;
                 visibility:hidden!important;clear:both!important
               }
@@ -2370,6 +2371,7 @@ internal object MailWebViewCache {
         append("|avatarText=").append(header.avatarText.hashCode())
         append("|avatar=").append(header.avatarSvg.hashCode())
         append("|attachments=").append(header.attachments.hashCode())
+        append("|bottom=").append(header.bottomScrollInsetCssPx)
         append('|').append(foregroundCss)
         append('|').append(backgroundCss)
         append('|').append(linkCss)

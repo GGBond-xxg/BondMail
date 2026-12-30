@@ -5,9 +5,9 @@ IMAP/SMTP、OAuth、后台同步，以及 Material 3 / MIUIX / Liquid Glass 三�
 
 ## 下载
 
-- 当前源码：`1.6.13` · [更新说明](docs/CHANGELOG_v1.6.13.md)
-- 最新发布：[BondMail v1.6.13](https://github.com/GGBond-xxg/BondMail/releases/tag/v1.6.13)
-- 安装包：[BondMail-v1.6.13.apk](https://github.com/GGBond-xxg/BondMail/releases/download/v1.6.13/BondMail-v1.6.13.apk)
+- 当前源码：`1.7.0` · [更新说明](docs/CHANGELOG_v1.7.0.md)
+- 最新发布：[BondMail v1.7.0](https://github.com/GGBond-xxg/BondMail/releases/tag/v1.7.0)
+- 安装包：[BondMail-v1.7.0.apk](https://github.com/GGBond-xxg/BondMail/releases/download/v1.7.0/BondMail-v1.7.0.apk)
 - 最低系统：Android 8.0（API 26）
 
 APK 的 SHA-256、版本代码和历史安装包见 [GitHub Releases](https://github.com/GGBond-xxg/BondMail/releases)。
@@ -15,6 +15,8 @@ APK 的 SHA-256、版本代码和历史安装包见 [GitHub Releases](https://gi
 已安装旧版的设备可在应用内检查更新，或下载上方 APK 覆盖安装。
 
 ## 主要功能
+
+- [平板工作区](docs/TABLET_LAYOUT.md)：左侧导航与邮箱切换、中间邮件/联系人/设置、右侧独立阅读区，支持三种主题和自适应窗口。
 
 - [桌面小组件](docs/WIDGETS.md)：2×2、4×2、4×4 默认尺寸，三套主题、独立账号与隐私配置，支持真实未读数、最近邮件、写信和刷新。
 - 桌面长按图标可直接写邮件、添加邮箱、刷新邮件；系统小组件选择器提供三个尺寸的缩略图。

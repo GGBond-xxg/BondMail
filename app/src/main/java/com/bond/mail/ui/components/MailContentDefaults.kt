@@ -48,6 +48,17 @@ internal object MailContentDefaults {
         }
     }
 
+    /** Concentric selection follows both grouped corners and MIUIX's continuous curve. */
+    fun insetItemShape(shape: Shape, inset: Dp): Shape = when (shape) {
+        is MiuixGroupShape -> MiuixGroupShape(
+            (shape.topStart - inset).coerceAtLeast(0.dp), (shape.topEnd - inset).coerceAtLeast(0.dp),
+            (shape.bottomStart - inset).coerceAtLeast(0.dp), (shape.bottomEnd - inset).coerceAtLeast(0.dp))
+        is RoundedCornerShape -> RoundedCornerShape(
+            InsetCornerSize(shape.topStart, inset), InsetCornerSize(shape.topEnd, inset),
+            InsetCornerSize(shape.bottomEnd, inset), InsetCornerSize(shape.bottomStart, inset))
+        else -> shape
+    }
+
     fun itemShape(index: Int, itemCount: Int): Shape {
         val corners = itemCorners(index, itemCount)
         return RoundedCornerShape(
@@ -123,4 +134,9 @@ private data class MiuixGroupShape(val topStart: Dp, val topEnd: Dp, val bottomS
             }
         })
     }
+}
+
+private data class InsetCornerSize(val outer: androidx.compose.foundation.shape.CornerSize, val inset: Dp) : androidx.compose.foundation.shape.CornerSize {
+    override fun toPx(shapeSize: androidx.compose.ui.geometry.Size, density: androidx.compose.ui.unit.Density): Float =
+        (outer.toPx(shapeSize, density) - with(density) { inset.toPx() }).coerceAtLeast(0f)
 }

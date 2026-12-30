@@ -9,10 +9,10 @@ import androidx.compose.ui.unit.dp
 
 /** Keep floating actions above visible navigation, then slide into its space when it hides. */
 @Composable
-fun floatingActionBottomPadding(chromeVisible: Boolean): Dp {
+fun floatingActionBottomPadding(chromeVisible: Boolean, reserveDock: Boolean = true): Dp {
     val bottom by animateDpAsState(
         targetValue = com.bond.mail.ui.theme.BottomDockDefaults.BottomSpacing +
-            if (chromeVisible) com.bond.mail.ui.theme.bottomDockHeight() + 16.dp else 0.dp,
+            if (chromeVisible && reserveDock) com.bond.mail.ui.theme.bottomDockHeight() + 16.dp else 0.dp,
         animationSpec = tween(BondMotionDuration.ChromeReveal, easing = BondMotionEasing.Standard),
         label = "floating-action-bottom-padding",
     )

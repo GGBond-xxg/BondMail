@@ -82,7 +82,7 @@ internal fun rememberInlineMailTranslation(messageId: String, subject: String, h
 
 /** Both controls only select options; network requests start at the bottom Translate button. */
 @Composable
-internal fun InlineTranslationSelectors(state: InlineMailTranslationState) {
+internal fun InlineTranslationSelectors(state: InlineMailTranslationState, labeled: Boolean = false) {
     val context = LocalContext.current
     val store = remember { CredentialStore(context) }
     var languagesOpen by remember { mutableStateOf(false) }
@@ -94,7 +94,9 @@ internal fun InlineTranslationSelectors(state: InlineMailTranslationState) {
                 .onFailure { state.error = "translation_save_failed" }
             languagesOpen = false
         }, selected = state.target == code) }) {
-        BondIconButton(enabled = !state.busy, onClick = { languagesOpen = true }) {
+        if (labeled) TabletMailToolButton(Icons.Outlined.Language,
+            tr("translation_target_language") + ": " + translationLanguages[state.target], enabled = !state.busy,
+            onClick = { languagesOpen = true }) else BondIconButton(enabled = !state.busy, onClick = { languagesOpen = true }) {
             Icon(Icons.Outlined.Language, contentDescription = tr("translation_target_language") + ": " + translationLanguages[state.target])
         }
     }
@@ -107,7 +109,9 @@ internal fun InlineTranslationSelectors(state: InlineMailTranslationState) {
         }, selected = state.provider == provider) } + com.bond.mail.ui.theme.BondMenuEntry(tr("translation_settings"), {
             providersOpen = false; state.configure = true
         })) {
-        BondIconButton(enabled = !state.busy, onClick = { providersOpen = true }) {
+        if (labeled) TabletMailToolButton(Icons.Outlined.Key,
+            tr("translation_provider") + ": " + tr(state.provider.labelKey), enabled = !state.busy,
+            onClick = { providersOpen = true }) else BondIconButton(enabled = !state.busy, onClick = { providersOpen = true }) {
             Icon(Icons.Outlined.Key, contentDescription = tr("translation_provider") + ": " + tr(state.provider.labelKey))
         }
     }

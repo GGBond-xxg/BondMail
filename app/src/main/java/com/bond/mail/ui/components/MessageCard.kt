@@ -3,6 +3,12 @@ package com.bond.mail.ui.components
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.translate
+import com.bond.mail.data.settings.UiStyle
+import com.bond.mail.ui.theme.LocalUiStyle
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -76,6 +82,7 @@ fun MessageCard(
     onLongClick: () -> Unit,
     onStar: () -> Unit,
     selected: Boolean = false,
+    active: Boolean = false,
     selectionMode: Boolean = false,
     animateReadState: Boolean = false,
     shape: Shape = MailContentDefaults.SingleItemShape,
@@ -114,17 +121,22 @@ fun MessageCard(
         targetValue = if (message.unread) 1f else 0f,
         animationSpec = tween(readDuration), label = "mail-unread",
     )
-    // Avatars use secondaryContainer. A neutral state layer keeps the selected
-    // row distinct from the avatar instead of merging their two backgrounds.
+    // Pad grouped themes keep the separator on the plain canvas, outside an inset selection.
+    val insetSelection = LocalTabletLayout.current && LocalUiStyle.current != UiStyle.MATERIAL3
+    val highlighted = selected || active
+    val selectionShape = remember(shape) { MailContentDefaults.insetItemShape(shape, 6.dp) }
     val contentColor = MaterialTheme.bondSurfaces.content
-    val selectedColor = lerp(
-        contentColor,
-        MaterialTheme.colorScheme.onSurface,
-        if (contentColor.luminance() < 0.5f) 0.28f else 0.24f,
+    val darkContent = contentColor.luminance() < .5f
+    val selectedColor = if (insetSelection) lerp(contentColor, MaterialTheme.colorScheme.primary,
+        if (darkContent) .22f else .12f) else lerp(
+        contentColor, MaterialTheme.colorScheme.onSurface, if (darkContent) .28f else .24f,
     )
+    val activeColor = if (insetSelection) lerp(contentColor, MaterialTheme.colorScheme.primary,
+        if (darkContent) .16f else .07f) else MaterialTheme.colorScheme.secondaryContainer
     val rowColor by animateColorAsState(
         targetValue = when {
             selected -> selectedColor
+            active -> activeColor
             message.unread -> MaterialTheme.bondSurfaces.contentUnread
             else -> MaterialTheme.bondSurfaces.content
         },
@@ -159,22 +171,31 @@ fun MessageCard(
     }
 
     GroupedListSurface(
-        modifier = modifier.fillMaxWidth().semantics { this.selected = selected },
+        modifier = modifier.fillMaxWidth().semantics { this.selected = selected || active },
         shape = shape,
-        containerColor = rowColor,
+        containerColor = if (insetSelection && highlighted) contentColor else rowColor,
         selected = selected,
         onClick = onOpen,
         onLongClick = onLongClick,
         showDivider = showDivider,
     ) {
-        Box(modifier = Modifier.fillMaxWidth()) {
-            if (unreadFraction > 0f && !selectionMode) {
+        Box(modifier = Modifier.fillMaxWidth().drawBehind {
+            if (insetSelection && highlighted) {
+                val inset = 6.dp.toPx()
+                val innerSize = Size((size.width - inset * 2).coerceAtLeast(0f), (size.height - inset * 2).coerceAtLeast(0f))
+                translate(inset, inset) {
+                    drawOutline(selectionShape.createOutline(innerSize, layoutDirection, this), rowColor)
+                }
+            }
+        }) {
+            if ((insetSelection && highlighted) || (unreadFraction > 0f && !selectionMode)) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.CenterStart)
+                        .padding(start = if (insetSelection && highlighted) 6.dp else 0.dp)
                         .width(3.dp)
                         .height(unreadAccentHeight)
-                        .alpha(unreadFraction)
+                        .alpha(if (insetSelection && highlighted) 1f else unreadFraction)
                         .clip(RoundedCornerShape(topEnd = 3.dp, bottomEnd = 3.dp))
                         .background(MaterialTheme.colorScheme.primary),
                 )

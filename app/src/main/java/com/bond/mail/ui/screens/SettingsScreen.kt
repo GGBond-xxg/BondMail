@@ -29,6 +29,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.asPaddingValues
@@ -204,7 +205,8 @@ fun SettingsScreen(
         }
     }
     val listBottomContentPadding by animateDpAsState(
-        targetValue = if (chromeVisible) 108.dp else 18.dp,
+        targetValue = if (com.bond.mail.ui.components.LocalTabletLayout.current)
+            24.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() else if (chromeVisible) 108.dp else 18.dp,
         animationSpec = tween(
             durationMillis = BondMotionDuration.ChromeReveal,
             easing = BondMotionEasing.Standard,
@@ -545,7 +547,8 @@ fun SettingsScreen(
                 modifier = Modifier.align(Alignment.TopCenter),
             ) {
                 Box(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp, vertical = 6.dp)) {
-                    MainPageTopBar(title = tr("settings")) {
+                    MainPageTopBar(title = tr("settings"), subtitle = if (com.bond.mail.ui.components.LocalTabletLayout.current)
+                        tr("tablet_settings_subtitle") else null) {
                         TopActionButton(onClick = onAddAccount) {
                             Icon(Icons.Default.Add, contentDescription = tr("add_mailbox"))
                         }

@@ -31,13 +31,16 @@ fun BondTopChrome(
     visible: Boolean,
     backdrop: Backdrop?,
     modifier: Modifier = Modifier,
+    immersiveOnTablet: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     var heightPx by remember { mutableIntStateOf(0) }
     val height = with(LocalDensity.current) { heightPx.toDp() }
     val offset = animateChromeOffset(visible, -height, "top-chrome-slide")
     val glass = LocalUiStyle.current == UiStyle.LIQUID_GLASS && LocalGlassEffects.current
-    val miuix = LocalUiStyle.current == UiStyle.MIUIX && LocalTopChromeEffects.current && backdrop != null
+    val tablet = com.bond.mail.ui.components.LocalTabletLayout.current
+    val glassChrome = glass && (!tablet || immersiveOnTablet)
+    val miuix = !tablet && LocalUiStyle.current == UiStyle.MIUIX && LocalTopChromeEffects.current && backdrop != null
     val surface = MaterialTheme.bondSurfaces.chrome
     val lightSurface = surface.luminance() > .5f
     CompositionLocalProvider(LocalGlassBackdrop provides backdrop.takeIf { glass },
@@ -69,8 +72,8 @@ fun BondTopChrome(
                         drawRect(Brush.verticalGradient(0f to surface.copy(alpha = .995f),
                             .5f to surface.copy(alpha = .985f), 1f to surface.copy(alpha = .96f)))
                     })
-                else Modifier.glassSurface(backdrop.takeIf { glass }, RectangleShape, chrome = true)))
-            Surface(color = if (glass || miuix) Color.Transparent else surface, content = content)
+                else if (glassChrome) Modifier.glassSurface(backdrop, RectangleShape, chrome = true) else Modifier))
+            Surface(color = if (glassChrome || miuix) Color.Transparent else surface, content = content)
         }
     }
 }

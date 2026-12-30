@@ -104,6 +104,15 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalWindowInfo
+import com.bond.mail.ui.components.TabletWindowLayout
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.statusBars
+import com.bond.mail.ui.components.TabletNavigationRail
+import com.bond.mail.ui.components.TabletReaderPlaceholder
+import com.bond.mail.ui.components.LocalMailViewportWidthPx
+import com.bond.mail.ui.components.LocalTabletLayout
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -173,6 +182,7 @@ import com.bond.mail.ui.motion.bondPressTransform
 import com.bond.mail.ui.motion.rememberBondPressInteraction
 import com.bond.mail.ui.motion.rememberBondPressScale
 import com.bond.mail.ui.theme.bondSurfaces
+import com.bond.mail.ui.theme.TabletReaderSurface
 import com.bond.mail.ui.theme.BondAlertDialog as AlertDialog
 import com.bond.mail.ui.theme.BondIconButton as IconButton
 import com.bond.mail.ui.theme.BondMenuEntry
@@ -262,6 +272,34 @@ fun MailApp(
     val settings = loadedSettings ?: AppSettings()
     val nav = rememberNavController()
     val currentRoute = nav.currentBackStackEntryAsState().value?.destination?.route
+    val windowSize = LocalWindowInfo.current.containerSize
+    val windowDensity = LocalDensity.current
+    val windowLayout = with(windowDensity) {
+        TabletWindowLayout.calculate(windowSize.width.toDp().value, windowSize.height.toDp().value)
+    }
+    val tabletLayout = windowLayout.useRail
+    val showReaderPane = windowLayout.twoPane
+    val workspaceStart = if (tabletLayout) 96.dp else 0.dp
+    val workspaceEnd = if (tabletLayout) 16.dp else 0.dp
+    val workspaceWidth = with(windowDensity) { windowSize.width.toDp() } - workspaceStart - workspaceEnd
+    val centerPaneWidth = ((workspaceWidth - 16.dp) * 0.40f).coerceIn(360.dp, 480.dp)
+    var tabletMessageId by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(showReaderPane, currentRoute, selectedMainTab) {
+        if (showReaderPane && currentRoute == DETAIL) {
+            val routedMessageId = nav.currentBackStackEntry
+                ?.takeIf { it.destination.route == DETAIL }
+                ?.arguments?.getString("messageId")?.let(Uri::decode)
+            if (!routedMessageId.isNullOrBlank()) {
+                tabletMessageId = routedMessageId
+                nav.popBackStack(MAIN, false)
+                onSelectedMainTabChange(0)
+            }
+        } else if (!showReaderPane && currentRoute == MAIN && selectedMainTab == 0 && tabletMessageId != null) {
+            val id = tabletMessageId
+            tabletMessageId = null
+            nav.navigate("detail/${Uri.encode(id)}") { launchSingleTop = true }
+        }
+    }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val context = LocalContext.current
     val hostView = LocalView.current
@@ -299,6 +337,7 @@ fun MailApp(
         factory = viewModelFactory { ComposeViewModel(container) },
     )
     val accounts by homeVm.accounts.collectAsState()
+    val selectedRailAccountId by homeVm.selectedAccount.collectAsState()
 
     var composeTo by rememberSaveable { mutableStateOf("") }
     var composeCc by rememberSaveable { mutableStateOf("") }
@@ -791,7 +830,12 @@ fun MailApp(
             openDraft(message)
             return
         }
-        if (!beginForwardNavigation(MAIN)) return
+        val sourceRoute = if (showReaderPane && currentRoute == DETAIL) DETAIL else MAIN
+        if (!beginForwardNavigation(sourceRoute)) return
+        if (showReaderPane && tabletMessageId == message.id) {
+            forwardNavigationGate.release()
+            return
+        }
         appScope.launch {
             var navigationSubmitted = false
             try {
@@ -808,7 +852,9 @@ fun MailApp(
                 selectedMessage = openedMessage
                 // Keep the persistent mailbox live: a bitmap captured before Compose draws the
                 // optimistic read update can replay unread pixels over the running read animation.
-                navigateOnce("detail/${Uri.encode(message.id)}")
+                if (showReaderPane) {
+                    tabletMessageId = message.id
+                } else navigateOnce("detail/${Uri.encode(message.id)}")
                 navigationSubmitted = true
                 releaseForwardNavigationAfterTransition()
             } finally {
@@ -818,9 +864,83 @@ fun MailApp(
     }
 
     @Composable
-    fun MailboxLayer() {
+    fun ReaderContent(messageId: String, requestBack: () -> Unit, reportContentReady: () -> Unit) {
+        DetailScreen(
+            container = container,
+            messageId = messageId,
+            initialMessage = detailInitialSnapshots[messageId]
+                ?: selectedMessage
+                    ?.takeIf { it.id == messageId }
+                    ?.toInitialMessage(),
+            markSeenOnOpen = detailOpenSeenRequests[messageId]
+                ?: selectedMessage?.takeIf { it.id == messageId }?.unread
+                ?: false,
+            settings = settings,
+            onFirstContentReady = reportContentReady,
+            onMessageSnapshot = ::rememberDetailSnapshot,
+            onBack = requestBack,
+            onDelete = { message ->
+                detailInitialSnapshots.remove(message.id)
+                detailOpenSeenRequests.remove(message.id)
+                if (selectedMessage?.id == message.id) selectedMessage = null
+                homeVm.deleteFromDetail(message)
+                requestBack()
+            },
+            onMoveSenderToSpam = { message ->
+                detailInitialSnapshots.remove(message.id)
+                detailOpenSeenRequests.remove(message.id)
+                if (selectedMessage?.id == message.id) selectedMessage = null
+                homeVm.moveSenderToSpamFromDetail(message)
+            },
+            onRestoreSenderFromSpam = { message ->
+                detailInitialSnapshots.remove(message.id)
+                detailOpenSeenRequests.remove(message.id)
+                if (selectedMessage?.id == message.id) selectedMessage = null
+                homeVm.restoreSenderFromSpamFromDetail(message)
+            },
+            onReply = { to, subject, body ->
+                composeAccountId = detailInitialSnapshots[messageId]?.accountId
+                    ?: selectedMessage
+                        ?.takeIf { it.id == messageId }
+                        ?.accountId
+                        .orEmpty()
+                composeTo = to
+                composeCc = ""
+                composeBcc = ""
+                composeSubject = subject
+                composeBody = body
+                composeAttachmentUris = emptyList()
+                composeDraftTaskId = null
+                composeSourceMessageId = null
+                composeReplyMessageId = messageId
+                composeBodyHtml = null
+                composeVisible = true
+            },
+            onForward = { subject, body, html ->
+                composeAccountId = detailInitialSnapshots[messageId]?.accountId
+                    ?: selectedMessage
+                        ?.takeIf { it.id == messageId }
+                        ?.accountId
+                        .orEmpty()
+                composeTo = ""
+                composeCc = ""
+                composeBcc = ""
+                composeSubject = subject
+                composeBody = body
+                composeAttachmentUris = emptyList()
+                composeDraftTaskId = null
+                composeSourceMessageId = null
+                composeReplyMessageId = null
+                composeBodyHtml = html
+                composeVisible = true
+            },
+        )
+    }
+
+    @Composable
+    fun MailboxLayer(modifier: Modifier = Modifier) {
         Box(
-            modifier = Modifier
+            modifier = modifier
                 .fillMaxSize()
                 .onGloballyPositioned { coordinates ->
                     if (
@@ -909,8 +1029,10 @@ fun MailApp(
                         store = { providersBackBackground = it },
                     )
                 },
-                mainChromeVisible = mainChromeVisible,
+                mainChromeVisible = if (tabletLayout) true else mainChromeVisible,
                 onMainChromeVisibilityChanged = { mainChromeVisible = it },
+                tabletLayout = tabletLayout,
+                activeMessageId = if (showReaderPane) tabletMessageId else null,
                 onOpenMessage = ::openMailboxMessage,
                 onReplyMessage = ::replyFromList,
                 onForwardMessage = ::forwardFromList,
@@ -919,12 +1041,48 @@ fun MailApp(
         }
     }
 
-    androidx.compose.runtime.CompositionLocalProvider(LocalAppDock provides appDock) {
+    androidx.compose.runtime.CompositionLocalProvider(
+        LocalAppDock provides appDock,
+        LocalTabletLayout provides tabletLayout,
+        LocalMailViewportWidthPx provides if (tabletLayout) with(windowDensity) {
+            val widthPx = workspaceWidth.roundToPx()
+            if (showReaderPane) widthPx - (centerPaneWidth + 16.dp).roundToPx()
+            else minOf(widthPx, 840.dp.roundToPx())
+        } else null,
+    ) {
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.bondSurfaces.page,
     ) {
         Box(Modifier.fillMaxSize()) {
+            if (tabletLayout) {
+                TabletNavigationRail(
+                    selectedTab = selectedMainTab,
+                    accounts = accounts,
+                    selectedAccountId = selectedRailAccountId,
+                    onSelectAccount = { accountId ->
+                        homeVm.selectMailbox(accountId, "INBOX")
+                        nav.popBackStack(MAIN, false)
+                        onSelectedMainTabChange(0)
+                        mainChromeVisible = true
+                    },
+                    onAddAccount = { navigateOnce(PROVIDERS) },
+                    onSelectTab = { target ->
+                        nav.popBackStack(MAIN, false)
+                        onSelectedMainTabChange(target)
+                        mainChromeVisible = true
+                    },
+                    onCompose = {
+                        if (accounts.isEmpty()) navigateOnce(PROVIDERS) else prepareCompose("")
+                    },
+                    enabled = !composeVisible,
+                )
+            }
+            Box(Modifier.fillMaxSize().padding(start = workspaceStart,
+                end = if (showReaderPane) workspaceEnd + workspaceWidth - centerPaneWidth else workspaceEnd,
+                top = if (tabletLayout) 12.dp else 0.dp, bottom = if (tabletLayout) 12.dp else 0.dp)
+                .then(if (tabletLayout) Modifier.clip(RoundedCornerShape(28.dp)) else Modifier)) {
+            Box(Modifier.fillMaxSize()) {
                 // Keep the mailbox alive below every destination. In particular, predictive back
                 // from a reader must reveal current Room/refresh state rather than an old bitmap.
                 // Record page content only. The common dock is a sibling, never part of its
@@ -933,8 +1091,19 @@ fun MailApp(
                     .then(if (miuixDockBackdrop != null) Modifier.miuixLayerBackdrop(miuixDockBackdrop) else Modifier)
                     .then(if (dockGlassEnabled) Modifier.layerBackdrop(appDockBackdrop) else Modifier)
                     .background(MaterialTheme.bondSurfaces.page)) {
-                MailboxLayer()
+                MailboxLayer(
+                    Modifier.align(if (showReaderPane) Alignment.CenterStart else Alignment.Center)
+                        .widthIn(max = when {
+                            showReaderPane -> centerPaneWidth
+                            tabletLayout && selectedMainTab == 2 -> 720.dp
+                            tabletLayout -> 840.dp
+                            else -> Dp.Infinity
+                        }),
+                )
                 NavHost(
+                    modifier = Modifier.align(Alignment.Center)
+                        .widthIn(max = if (tabletLayout && !showReaderPane) 840.dp else Dp.Infinity)
+                        .fillMaxSize(),
                     navController = nav,
                     startDestination = MAIN,
                     enterTransition = {
@@ -1216,86 +1385,17 @@ fun MailApp(
                         // NavHost may retain destination state briefly after a pop. Key the whole
                         // reader transition by ID so no Animatable or frozen WebView frame can be
                         // restored for a different message.
-                        key(messageId) {
+                        if (!showReaderPane) key(messageId) {
                             TelegramMailTransition(
                                 backgroundSnapshot = null,
-                                motionEnabled = motionEnabled,
+                                motionEnabled = motionEnabled && !showReaderPane,
                                 onBackCommitted = ::popBackStackOnce,
                                 onVisualProgress = { progress ->
                                     appDock.progressMessageId = messageId
                                     appDock.readerProgress = progress
                                 },
                             ) { requestBack, reportContentReady ->
-                                DetailScreen(
-                                    container = container,
-                                    messageId = messageId,
-                                    initialMessage = detailInitialSnapshots[messageId]
-                                        ?: selectedMessage
-                                            ?.takeIf { it.id == messageId }
-                                            ?.toInitialMessage(),
-                                    markSeenOnOpen = detailOpenSeenRequests[messageId]
-                                        ?: selectedMessage?.takeIf { it.id == messageId }?.unread
-                                        ?: false,
-                                    settings = settings,
-                                    onFirstContentReady = reportContentReady,
-                                    onMessageSnapshot = ::rememberDetailSnapshot,
-                                    onBack = requestBack,
-                                    onDelete = { message ->
-                                        detailInitialSnapshots.remove(message.id)
-                                        detailOpenSeenRequests.remove(message.id)
-                                        if (selectedMessage?.id == message.id) selectedMessage = null
-                                        homeVm.deleteFromDetail(message)
-                                        requestBack()
-                                    },
-                                    onMoveSenderToSpam = { message ->
-                                        detailInitialSnapshots.remove(message.id)
-                                        detailOpenSeenRequests.remove(message.id)
-                                        if (selectedMessage?.id == message.id) selectedMessage = null
-                                        homeVm.moveSenderToSpamFromDetail(message)
-                                    },
-                                    onRestoreSenderFromSpam = { message ->
-                                        detailInitialSnapshots.remove(message.id)
-                                        detailOpenSeenRequests.remove(message.id)
-                                        if (selectedMessage?.id == message.id) selectedMessage = null
-                                        homeVm.restoreSenderFromSpamFromDetail(message)
-                                    },
-                                    onReply = { to, subject, body ->
-                                        composeAccountId = detailInitialSnapshots[messageId]?.accountId
-                                            ?: selectedMessage
-                                                ?.takeIf { it.id == messageId }
-                                                ?.accountId
-                                                .orEmpty()
-                                        composeTo = to
-                                        composeCc = ""
-                                        composeBcc = ""
-                                        composeSubject = subject
-                                        composeBody = body
-                                        composeAttachmentUris = emptyList()
-                                        composeDraftTaskId = null
-                                        composeSourceMessageId = null
-                                        composeReplyMessageId = messageId
-                                        composeBodyHtml = null
-                                        composeVisible = true
-                                    },
-                                    onForward = { subject, body, html ->
-                                        composeAccountId = detailInitialSnapshots[messageId]?.accountId
-                                            ?: selectedMessage
-                                                ?.takeIf { it.id == messageId }
-                                                ?.accountId
-                                                .orEmpty()
-                                        composeTo = ""
-                                        composeCc = ""
-                                        composeBcc = ""
-                                        composeSubject = subject
-                                        composeBody = body
-                                        composeAttachmentUris = emptyList()
-                                        composeDraftTaskId = null
-                                        composeSourceMessageId = null
-                                        composeReplyMessageId = null
-                                        composeBodyHtml = html
-                                        composeVisible = true
-                                    },
-                                )
+                                ReaderContent(messageId, requestBack, reportContentReady)
                             }
                         }
                     }
@@ -1306,7 +1406,8 @@ fun MailApp(
                 val readerMode = currentRoute == DETAIL
                 val readerId = nav.currentBackStackEntry?.arguments?.getString("messageId")?.let(Uri::decode)
                 val readerActions = appDock.reader?.takeIf { it.messageId == readerId }
-                val dockAllowed = currentRoute == MAIN || currentRoute == null || readerMode
+                val dockAllowed = (currentRoute == MAIN || currentRoute == null || readerMode) &&
+                    (!tabletLayout || readerMode)
                 val dockVisible = dockAllowed && !composeVisible &&
                     if (readerMode) (readerActions == null || appDock.readerVisible)
                     else mainChromeVisible && !appDock.drawerOpen
@@ -1320,7 +1421,8 @@ fun MailApp(
                     LocalGlassBackdrop provides appDockBackdrop.takeIf { dockGlassEnabled },
                     LocalMiuixBackdrop provides miuixDockBackdrop.takeIf { miuixDockEffects },
                 ) {
-                    AppBottomDock(
+                    Box(Modifier.fillMaxSize()) {
+                    if (!tabletLayout) AppBottomDock(
                         selectedTab = selectedMainTab,
                         onSelectTab = { target ->
                             if (selectedMainTab != target) {
@@ -1337,9 +1439,10 @@ fun MailApp(
                             .graphicsLayer { alpha = if (dockAllowed) 1f else 0f }
                             .then(if (!dockAllowed) Modifier.clearAndSetSemantics { } else Modifier),
                     )
+                    }
                 }
 
-                if (composeVisible) {
+                if (composeVisible && !showReaderPane) {
                     ComposeScreen(
                         viewModel = composeVm,
                         initialAccountId = composeAccountId,
@@ -1382,9 +1485,45 @@ fun MailApp(
                     )
                 }
             }
+            }
+            if (showReaderPane) {
+                TabletReaderSurface(Modifier.fillMaxSize().padding(start = workspaceStart + centerPaneWidth + 16.dp,
+                    end = workspaceEnd, top = 12.dp, bottom = 12.dp)) {
+                        Box(Modifier.fillMaxSize().background(MaterialTheme.bondSurfaces.page)) {
+                            val id = tabletMessageId
+                            if (id == null) TabletReaderPlaceholder() else key(id) {
+                                BackHandler(enabled = currentRoute == MAIN && selectedMainTab == 0 && !composeVisible) {
+                                    tabletMessageId = null
+                                }
+                                ReaderContent(id, { tabletMessageId = null }, {})
+                            }
+
+                        }
+                }
+            }
+            if (composeVisible && showReaderPane) {
+                Box(Modifier.fillMaxSize().padding(start = workspaceStart, end = workspaceEnd)) {
+                    ComposeScreen(
+                        viewModel = composeVm,
+                        initialAccountId = composeAccountId,
+                        initialTo = composeTo,
+                        initialCc = composeCc,
+                        initialBcc = composeBcc,
+                        initialSubject = composeSubject,
+                        initialBody = composeBody,
+                        initialBodyHtml = composeBodyHtml,
+                        initialAttachmentUris = composeAttachmentUris,
+                        draftTaskId = composeDraftTaskId,
+                        sourceMessageId = composeSourceMessageId,
+                        replyMessageId = composeReplyMessageId,
+                        onBack = { composeVisible = false },
+                        onQueued = { composeVisible = false },
+                    )
+                }
+            }
         }
     }
-
+    }
 }
 
 @Composable
@@ -1412,6 +1551,8 @@ private fun MainTabs(
     onAddAccount: () -> Unit,
     mainChromeVisible: Boolean,
     onMainChromeVisibilityChanged: (Boolean) -> Unit,
+    tabletLayout: Boolean = false,
+    activeMessageId: String? = null,
     onOpenMessage: (MessageListRow) -> Unit,
     onReplyMessage: (MessageListRow) -> Unit,
     onForwardMessage: (MessageListRow) -> Unit,
@@ -1461,6 +1602,7 @@ private fun MainTabs(
                     0 -> HomeScreen(
                         viewModel = homeVm,
                         settings = settings,
+                        activeMessageId = activeMessageId,
                         notificationPermissionGranted = notificationPermissionGranted,
                         showPermissionGuide = showPermissionGuide,
                         onRequestNotificationPermission = onRequestNotificationPermission,
@@ -1474,7 +1616,7 @@ private fun MainTabs(
                         onChromeVisibilityChanged = { visible ->
                             if (tab == selectedTab) onMainChromeVisibilityChanged(visible)
                         },
-                        chromeControllerEnabled = tab == selectedTab,
+                        chromeControllerEnabled = tab == selectedTab && !tabletLayout,
                         staggeredEntranceEnabled = coldStartStaggerEnabled && tab == selectedTab,
                     )
 
@@ -1486,7 +1628,7 @@ private fun MainTabs(
                         onChromeVisibilityChanged = { visible ->
                             if (tab == selectedTab) onMainChromeVisibilityChanged(visible)
                         },
-                        chromeControllerEnabled = tab == selectedTab,
+                        chromeControllerEnabled = tab == selectedTab && !tabletLayout,
                         staggeredEntranceEnabled = coldStartStaggerEnabled && tab == selectedTab,
                     )
 
@@ -1559,7 +1701,7 @@ private fun MainTabs(
                         onChromeVisibilityChanged = { visible ->
                             if (tab == selectedTab) onMainChromeVisibilityChanged(visible)
                         },
-                        chromeControllerEnabled = tab == selectedTab,
+                        chromeControllerEnabled = tab == selectedTab && !tabletLayout,
                         staggeredEntranceEnabled = coldStartStaggerEnabled && tab == selectedTab,
                     )
                 }
@@ -1653,7 +1795,8 @@ internal fun MailAccountsSettings(
     }
 
     MailboxChoiceRow(
-        label = accounts.firstOrNull { it.id == selectedAccountId }?.displayName ?: tr("all_mailboxes"),
+        label = if (LocalTabletLayout.current) tr("tablet_manage_accounts") else
+            accounts.firstOrNull { it.id == selectedAccountId }?.displayName ?: tr("all_mailboxes"),
         selected = false,
         opensPicker = true,
         onSelect = { accountPickerOpen = true },

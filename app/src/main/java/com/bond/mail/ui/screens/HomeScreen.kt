@@ -28,11 +28,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -52,6 +54,8 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Reply
@@ -107,6 +111,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -199,11 +204,13 @@ fun HomeScreen(
     onChromeVisibilityChanged: (Boolean) -> Unit,
     chromeControllerEnabled: Boolean = true,
     staggeredEntranceEnabled: Boolean = false,
+    activeMessageId: String? = null,
 ) {
     val accounts by viewModel.accounts.collectAsState()
     val savedContacts by viewModel.savedContacts.collectAsState()
     val messages by viewModel.messages.collectAsState()
     val currentFolder by viewModel.folder.collectAsState()
+    val selectedAccountId by viewModel.selectedAccount.collectAsState()
     val query by viewModel.searchQuery.collectAsState()
     val busy by viewModel.busy.collectAsState()
     val foregroundSession by viewModel.foregroundSession.collectAsState()
@@ -283,6 +290,13 @@ fun HomeScreen(
         FolderUi("TRASH", tr("trash"), Icons.Filled.Delete),
     )
 
+    @Composable
+    fun AccountSubtitle() {
+        Text(accounts.firstOrNull { it.id == selectedAccountId }?.displayName ?: tr("all_mailboxes"),
+            style = MaterialTheme.typography.labelMedium, maxLines = 1,
+            overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+
     fun toggleSelection(message: MessageListRow) {
         if (selectedIds.contains(message.id)) selectedIds.remove(message.id) else selectedIds.add(message.id)
     }
@@ -293,10 +307,22 @@ fun HomeScreen(
 
     if (accounts.isEmpty()) {
         Scaffold(
+            containerColor = if (com.bond.mail.ui.components.LocalTabletLayout.current)
+                MaterialTheme.bondSurfaces.page else MaterialTheme.colorScheme.background,
             topBar = {
                 Surface(color = MaterialTheme.bondSurfaces.chrome) {
-                    Box(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp, vertical = 6.dp)) {
-                        MainPageTopBar(title = tr("mail"))
+                    Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp, vertical = 6.dp)) {
+                        MainPageTopBar(title = tr("mail"), subtitle = if (com.bond.mail.ui.components.LocalTabletLayout.current)
+                            tr("all_mailboxes") else null)
+                        if (com.bond.mail.ui.components.LocalTabletLayout.current) LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            contentPadding = PaddingValues(vertical = 6.dp),
+                        ) {
+                            items(folderItems, key = { it.id }) { folder ->
+                                FolderChip(folder.label, folder.icon, currentFolder == folder.id,
+                                    onClick = { viewModel.selectFolder(folder.id) })
+                            }
+                        }
                     }
                 }
             },
@@ -339,18 +365,33 @@ fun HomeScreen(
                 item {
                     Surface(
                         modifier = Modifier
+                            .then(if (com.bond.mail.ui.components.LocalTabletLayout.current)
+                                Modifier.widthIn(max = 420.dp) else Modifier)
                             .animateItem()
                             .bondStaggeredEntrance(entranceState, index = 1),
                         shape = RoundedCornerShape(30.dp),
-                        tonalElevation = 2.dp,
+                        color = if (com.bond.mail.ui.components.LocalTabletLayout.current)
+                            MaterialTheme.bondSurfaces.page else MaterialTheme.colorScheme.surface,
+                        tonalElevation = if (com.bond.mail.ui.components.LocalTabletLayout.current) 0.dp else 2.dp,
                     ) {
                         Column(
                             modifier = Modifier.padding(28.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(14.dp),
                         ) {
+                            if (com.bond.mail.ui.components.LocalTabletLayout.current) {
+                                Box(Modifier.size(72.dp).background(MaterialTheme.colorScheme.primary.copy(alpha = .08f),
+                                    RoundedCornerShape(24.dp)), contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Default.Email, null, modifier = Modifier.size(32.dp),
+                                        tint = MaterialTheme.colorScheme.primary)
+                                }
+                                Spacer(Modifier.height(4.dp))
+                            }
                             Text(tr("welcome_title"), style = MaterialTheme.typography.headlineSmall)
-                            Text(tr("welcome_desc"), style = MaterialTheme.typography.bodyMedium)
+                            Text(tr(if (com.bond.mail.ui.components.LocalTabletLayout.current)
+                                "tablet_welcome_desc" else "welcome_desc"), style = MaterialTheme.typography.bodyMedium,
+                                textAlign = if (com.bond.mail.ui.components.LocalTabletLayout.current)
+                                    androidx.compose.ui.text.style.TextAlign.Center else androidx.compose.ui.text.style.TextAlign.Unspecified)
                             BondPrimaryButton(onClick = onAddAccount) {
                                 Icon(Icons.Default.Add, contentDescription = null)
                                 Spacer(Modifier.width(8.dp))
@@ -386,14 +427,15 @@ fun HomeScreen(
         val listHorizontalInset = if (miuixLayout) 12.dp else 16.dp
         val scrollScope = rememberCoroutineScope()
         val listBottomContentPadding by animateDpAsState(
-            targetValue = if (chromeVisible) 112.dp else 18.dp,
+            targetValue = if (com.bond.mail.ui.components.LocalTabletLayout.current)
+            24.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() else if (chromeVisible) 112.dp else 18.dp,
             animationSpec = tween(
                 durationMillis = BondMotionDuration.ChromeReveal,
                 easing = BondMotionEasing.Standard,
             ),
             label = "mail-list-bottom-content-padding",
         )
-        val scrollToTopBottomPadding = com.bond.mail.ui.motion.floatingActionBottomPadding(chromeVisible)
+        val scrollToTopBottomPadding = com.bond.mail.ui.motion.floatingActionBottomPadding(chromeVisible, reserveDock = !com.bond.mail.ui.components.LocalTabletLayout.current)
         val showScrollToTop by remember(listState) {
             derivedStateOf {
                 val partiallyScrolled =
@@ -637,6 +679,7 @@ fun HomeScreen(
                                     density = settings.density,
                                     monetBrandIcons = settings.monetBrandIcons,
                                     selected = messageSelected,
+                                    active = message.id == activeMessageId,
                                     selectionMode = inSelectionMode,
                                     animateReadState = animateReadState,
                                     shape = itemShape,
@@ -851,6 +894,8 @@ fun HomeScreen(
                             } else {
                                 MainPageTopBar(
                                     title = tr("mail"),
+                                    subtitleContent = if (com.bond.mail.ui.components.LocalTabletLayout.current)
+                                        ({ AccountSubtitle() }) else null,
                                     searchLabel = tr("search"),
                                     onSearch = { pendingSearchMessage = null; showSearch = true },
                                     searchOverlayActive = searchOverlayActive,

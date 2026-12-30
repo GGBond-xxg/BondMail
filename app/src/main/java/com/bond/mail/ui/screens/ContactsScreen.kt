@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -181,14 +182,15 @@ fun ContactsScreen(
     )
     val scrollScope = rememberCoroutineScope()
     val listBottomContentPadding by animateDpAsState(
-        targetValue = if (chromeVisible) 112.dp else 18.dp,
+        targetValue = if (com.bond.mail.ui.components.LocalTabletLayout.current)
+            24.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() else if (chromeVisible) 112.dp else 18.dp,
         animationSpec = tween(
             durationMillis = BondMotionDuration.ChromeReveal,
             easing = BondMotionEasing.Standard,
         ),
         label = "contact-list-bottom-content-padding",
     )
-    val scrollToTopBottomPadding = com.bond.mail.ui.motion.floatingActionBottomPadding(chromeVisible)
+    val scrollToTopBottomPadding = com.bond.mail.ui.motion.floatingActionBottomPadding(chromeVisible, reserveDock = !com.bond.mail.ui.components.LocalTabletLayout.current)
     val showScrollToTop by remember(listState) {
         derivedStateOf {
             val partiallyScrolled =
@@ -295,10 +297,26 @@ fun ContactsScreen(
                             .bondStaggeredEntrance(entranceState, index = 2),
                         contentAlignment = Alignment.Center,
                     ) {
+                        if (com.bond.mail.ui.components.LocalTabletLayout.current && query.isBlank()) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(24.dp)) {
+                                Box(Modifier.size(64.dp).background(MaterialTheme.colorScheme.primary.copy(alpha = .08f),
+                                    RoundedCornerShape(20.dp)), contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Default.PersonAdd, null, modifier = Modifier.size(28.dp),
+                                        tint = MaterialTheme.colorScheme.primary)
+                                }
+                                Text(tr("no_contacts"), style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurface)
+                                Text(tr("tablet_contacts_hint"), style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                            }
+                        } else {
                         Text(
                             if (query.isBlank()) tr("no_contacts") else tr("no_search_results"),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        }
                     }
                 }
             } else {
@@ -359,6 +377,7 @@ fun ContactsScreen(
                 Box(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp, vertical = 6.dp)) {
                     MainPageTopBar(
                         title = tr("contacts"),
+                        subtitle = if (com.bond.mail.ui.components.LocalTabletLayout.current) tr("tablet_contacts_subtitle") else null,
                         searchLabel = tr("search_contacts"),
                         onSearch = { pendingSearchAction = null; showSearch = true },
                         searchOverlayActive = searchOverlayActive,

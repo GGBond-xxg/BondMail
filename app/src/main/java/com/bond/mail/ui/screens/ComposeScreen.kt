@@ -255,7 +255,7 @@ fun ComposeScreen(
         val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         val sheetTopInset = statusBarTop + 8.dp
         val availableSheetHeight = (maxHeight - sheetTopInset).coerceAtLeast(1.dp)
-        val peekHeight = availableSheetHeight * 0.72f
+        val peekHeight = availableSheetHeight * if (com.bond.mail.ui.components.LocalTabletLayout.current) 0.9f else 0.72f
         val scrimAlpha by animateFloatAsState(
             targetValue = if (sheetState.targetValue == SheetValue.Hidden) 0f else 0.18f,
             animationSpec = tween(
@@ -326,7 +326,7 @@ fun ComposeScreen(
                 .padding(top = sheetTopInset),
             scaffoldState = scaffoldState,
             sheetPeekHeight = peekHeight,
-            sheetMaxWidth = maxWidth,
+            sheetMaxWidth = if (com.bond.mail.ui.components.LocalTabletLayout.current) minOf(maxWidth, 720.dp) else maxWidth,
             sheetShape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp),
             sheetContainerColor = MaterialTheme.bondSurfaces.sheet,
             sheetContentColor = MaterialTheme.colorScheme.onSurface,

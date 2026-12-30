@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.bond.mail.data.settings.UiStyle
 import com.bond.mail.ui.components.FloatingCircleAction
@@ -70,6 +71,7 @@ internal fun AppBottomDock(
     readerActions: ReaderDockActions? = null,
     modifier: Modifier = Modifier,
     visualProgress: Float? = null,
+    maxDockWidth: Dp = BottomDockDefaults.MaxWidth,
 ) {
     val glass = LocalUiStyle.current == UiStyle.LIQUID_GLASS
     val material = LocalUiStyle.current == UiStyle.MATERIAL3
@@ -81,7 +83,9 @@ internal fun AppBottomDock(
     val interactionReady = if (readerMode) progress >= .999f else progress <= .001f
     val labels = if (readerMode) listOf(tr("reply"), tr("forward"), tr("share"))
         else listOf(tr("mail"), tr("contacts"), tr("settings"))
-    val readerIcons = if (miuix) MiuixDockIcons.Reader else listOf(Icons.AutoMirrored.Filled.Reply, Icons.AutoMirrored.Filled.Forward, Icons.Default.Share)
+    // Forward/share use the same source vectors as the message overflow menu on every device.
+    val readerIcons = listOf(if (glass) GlassIcons.Reply else if (miuix) MiuixDockIcons.Reader[0] else Icons.AutoMirrored.Filled.Reply,
+        Icons.AutoMirrored.Filled.Forward, Icons.Default.Share)
     val mainIcons = if (glass) listOf(GlassIcons.Mail, GlassIcons.People, GlassIcons.Settings)
         else if (miuix) MiuixDockIcons.Main else listOf(Icons.Default.Email, Icons.Default.Contacts, Icons.Default.Settings)
     val actions = if (readerMode) listOf(readerActions?.reply, readerActions?.forward, readerActions?.share)
@@ -97,7 +101,7 @@ internal fun AppBottomDock(
     val actionForeground = lerp(palette.onPrimary, if (glass) palette.error else palette.onError, progress)
 
     Row(
-        modifier.widthIn(max = BottomDockDefaults.MaxWidth).navigationBarsPadding()
+        modifier.widthIn(max = maxDockWidth).navigationBarsPadding()
             .padding(BottomDockDefaults.OuterPadding).fillMaxWidth().glassDockGestureBoundary(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(if (material) M3BottomDockDefaults.Gap else 10.dp),
@@ -250,6 +254,8 @@ private fun rememberDockPressAlpha(interaction: MutableInteractionSource, motion
 private fun DockIcon(main: ImageVector, reader: ImageVector, progress: Float, label: String, tint: Color) {
     Box(Modifier.size(24.dp).semantics { contentDescription = label }) {
         BondIcon(main, null, Modifier.size(24.dp).graphicsLayer { alpha = 1f - progress }, tint = tint)
-        BondIcon(reader, null, Modifier.size(24.dp).graphicsLayer { alpha = progress }, tint = tint)
+        // These vectors are resolved above. In particular, do not remap Forward/Share to
+        // Glass glyphs: overflow menus render their Material vectors directly.
+        androidx.compose.material3.Icon(reader, null, Modifier.size(24.dp).graphicsLayer { alpha = progress }, tint = tint)
     }
 }

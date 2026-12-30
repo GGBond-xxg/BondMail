@@ -1,6 +1,11 @@
 package com.bond.mail.ui.theme
 
 import android.os.Build
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
@@ -226,6 +231,23 @@ internal fun BondMaterialTheme(
             colorScheme = colors,
             shapes = shapes,
             typography = typography,
+            content = content,
+        )
+    }
+}
+
+/** Independent Pad reading sheet; native and HTML content share its rounded surface. */
+@Composable
+internal fun TabletReaderSurface(modifier: Modifier, content: @Composable () -> Unit) {
+    val base = LocalBondMailSurfaces.current
+    CompositionLocalProvider(LocalBondMailSurfaces provides base.copy(page = base.content, chrome = base.content)) {
+        Surface(
+            modifier = modifier,
+            shape = RoundedCornerShape(28.dp),
+            color = base.content,
+            border = BorderStroke(1.dp,
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = .5f)),
+            shadowElevation = 2.dp,
             content = content,
         )
     }

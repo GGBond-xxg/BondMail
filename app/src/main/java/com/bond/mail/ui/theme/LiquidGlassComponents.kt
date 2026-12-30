@@ -45,12 +45,13 @@ internal fun GlassButton(
     iconOnly: Boolean = false,
     contentColor: Color = Color.Unspecified,
     primaryFraction: Float? = null,
+    contentPadding: PaddingValues? = null,
     content: @Composable RowScope.() -> Unit,
 ) {
     val accent = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
     val foreground = if (contentColor != Color.Unspecified) contentColor else if (primary) Color.White else if (destructive) accent else MaterialTheme.colorScheme.onSurface
     val surface = MaterialTheme.colorScheme.surface
-    val buttonPadding = PaddingValues(
+    val buttonPadding = contentPadding ?: PaddingValues(
         horizontal = if (iconOnly) 0.dp else 18.dp,
         vertical = if (iconOnly) 0.dp else 12.dp,
     )
@@ -116,7 +117,7 @@ internal fun GlassTopAppBar(title: String, modifier: Modifier, navigationIcon: @
         verticalAlignment = Alignment.CenterVertically,
     ) {
         navigationIcon()
-        Text(title, Modifier.weight(1f).padding(horizontal = GlassTopBarDefaults.TitleSpacing), style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        Text(title, Modifier.weight(1f).padding(horizontal = GlassTopBarDefaults.TitleSpacing), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         actions()
     }
 }
@@ -141,12 +142,14 @@ internal fun <T> GlassSettingDropdown(
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
     val density = androidx.compose.ui.platform.LocalDensity.current
     val labelWidth = with(density) { measurer.measure(title, textStyle, softWrap = false).size.width.toDp() }
-    val valueWidth = with(density) { measurer.measure(selectedLabel, textStyle, softWrap = false).size.width.toDp() }
+    val valueStyle = MaterialTheme.typography.labelLarge
+    val valueWidth = with(density) { measurer.measure(selectedLabel, valueStyle, softWrap = false).size.width.toDp() }
     BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp)) {
-        // Reserve space for the actual value, instead of always taking 60% of the row.
-        // Large fonts or long translations use a second full-width row without clipping.
-        val selectorWidth = (valueWidth + 80.dp).coerceAtLeast(112.dp)
-        val stacked = labelWidth + 12.dp + selectorWidth > maxWidth
+        // Keep the preference and its value on one row at normal phone widths.
+        // Long values truncate in the anchor; the menu always shows the full option.
+        val availableWidth = maxWidth - labelWidth - 12.dp
+        val stacked = availableWidth < 112.dp
+        val selectorWidth = (valueWidth + 52.dp).coerceIn(112.dp, availableWidth.coerceAtLeast(112.dp))
         val label: @Composable () -> Unit = {
             Column {
                 Text(title, style = textStyle)
@@ -158,10 +161,12 @@ internal fun <T> GlassSettingDropdown(
                 BondMenuEntry(label, { expanded = false; if (value != selected) pending = value to center }, selected = value == selected)
             }) {
                 val buttonWidth = if (stacked) Modifier.width(maxWidth)
-                    else Modifier.widthIn(min = 112.dp).width(IntrinsicSize.Max)
-                GlassButton({ expanded = true }, buttonWidth.onGloballyPositioned { center = it.boundsInWindow().center }) {
-                    Text(selectedLabel, modifier = if (stacked) Modifier.weight(1f) else Modifier, style = textStyle,
+                    else Modifier.width(selectorWidth)
+                GlassButton({ expanded = true }, buttonWidth.onGloballyPositioned { center = it.boundsInWindow().center },
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp)) {
+                    Text(selectedLabel, modifier = Modifier.weight(1f), style = valueStyle,
                         maxLines = if (stacked) Int.MAX_VALUE else 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Start,
                         color = MaterialTheme.colorScheme.primary)
                     Icon(if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
