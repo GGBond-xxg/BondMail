@@ -27,6 +27,112 @@ import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.atomic.AtomicInteger
 
 class MailDarkModeTest {
+    @Test fun responsiveMaxWidthCardsKeepTheirMarginsAndSmallLogos() = runBlocking {
+        val html = """
+            <style>
+              @media only screen and (max-width:600px) {
+                .mail-card { margin-left:16px!important;margin-right:16px!important; }
+                .mail-card .mail-card { margin-left:0!important;margin-right:0!important; }
+              }
+            </style>
+            <div class='mail-page'>
+              <div id='responsive-card' class='mail-card' style='max-width:580px;margin:0 auto'>
+                <table style='width:100%'><tr><td style='padding:24px'>
+                  <div style='max-width:580px;margin:0 auto'>
+                    <table id='logo-table' style='border-collapse:collapse'><tr><td style='width:40px'>
+                      <img id='small-logo' width='40' height='auto' style='display:block;width:100%;height:auto'
+                        src='data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="40" height="40"%3E%3Crect width="40" height="40" fill="purple"/%3E%3C/svg%3E'>
+                    </td></tr></table>
+                    <div class='mail-card' style='max-width:520px;margin:0 auto'>
+                      <table style='width:100%'><tr><td><p>New device sign-in</p>
+                        <p>Please review this device. A long location wraps naturally on a phone.</p>
+                      </td></tr></table>
+                    </div>
+                  </div>
+                </td></tr></table>
+              </div>
+            </div>
+        """.trimIndent()
+        for (width in listOf(320, 360, 440)) render(prepare(html, false, viewportWidth = width), width) { view ->
+            val result = evaluate(view, """
+                const b=document.getElementById('bondmail-message-body');
+                const card=document.getElementById('responsive-card').getBoundingClientRect();
+                const logo=document.getElementById('small-logo').getBoundingClientRect();
+                return [b.scrollWidth-b.clientWidth,card.left,card.right,b.getBoundingClientRect().right,logo.width];
+            """.trimIndent())
+            assertTrue("$width px responsive card must fit: $result", result.getDouble(0) <= 1)
+            assertTrue("Card right edge must remain inside the body", result.getDouble(2) <= result.getDouble(3) + 1)
+            assertTrue("A max-width wrapper must not stretch nested logo tables: $result",
+                result.getDouble(4) in 36.0..41.0)
+        }
+    }
+
+    @Test fun krakenStaticIconsDecodeWithoutNetworkAndKeepAuthoredSize() = runBlocking {
+        val base = "https://assets-email.kraken.com/org_01gwmnxpysbvdf75dgxxh1nz5n/"
+        val html = """
+            <img id='mark' width='40' src='${base}e448de72-67e6-4907-93e9-7dc233f1a4b7_kraken-short-lightmode.png'>
+            <img id='warning' width='32' src='${base}UkGxJCRQmyBhf5B7pT0Q_icon-warning.png'>
+            <img id='social' width='32' src='${base}ca0a54bd-aa0d-4e5f-b0a0-3a98538702c3_logo-facebook-onLight.png'>
+            <img id='unrecognized' src='${base}unrecognized.png'>
+            <img id='other-host' src='https://example.invalid/e448de72-67e6-4907-93e9-7dc233f1a4b7_kraken-short-lightmode.png'>
+        """.trimIndent()
+        for (night in listOf(false, true)) render(prepare(html, night, sender = "noreply@kraken.com"), 360) { view ->
+            adapt(view)
+            val result = evaluate(view, """
+                return [['mark','warning','social'].map(id=>{
+                  const e=document.getElementById(id);
+                  return [e.naturalWidth,e.getBoundingClientRect().width,e.src.startsWith('data:image/png;base64,')];
+                }),document.getElementById('unrecognized').src.startsWith('https:'),
+                  document.getElementById('other-host').src.startsWith('https:')];
+            """.trimIndent())
+            repeat(3) { index ->
+                val icon = result.getJSONArray(0).getJSONArray(index)
+                assertTrue("Static artwork decodes with network blocked", icon.getInt(0) > 0)
+                assertEquals(if (index == 0) 40.0 else 32.0, icon.getDouble(1), 1.0)
+                assertTrue(icon.getBoolean(2))
+            }
+            assertTrue("Unknown resources retain remote-image policy", result.getBoolean(1))
+            assertTrue("Lookalike paths on another host stay unchanged", result.getBoolean(2))
+        }
+        render(prepare(html, false, sender = "test@example.invalid"), 360) { view ->
+            assertTrue(evaluate(view, "return [document.getElementById('mark').src.startsWith('https:')];").getBoolean(0))
+        }
+    }
+
+    /** Local opt-in regression; the customer's message never becomes a committed fixture. */
+    @Test fun reportedKrakenCardsAndIconsFitPhone() = runBlocking {
+        org.junit.Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("auditReportedKraken") == "true")
+        val path = instrumentation.targetContext.getDatabasePath("bond_mail.db")
+        val html = android.database.sqlite.SQLiteDatabase.openDatabase(path.path, null,
+            android.database.sqlite.SQLiteDatabase.OPEN_READONLY).use { db ->
+            db.rawQuery("SELECT bodyHtml FROM messages WHERE senderAddress = ? AND bodyLoaded = 1 ORDER BY receivedAt DESC LIMIT 1",
+                arrayOf("noreply@kraken.com")).use { row ->
+                assertTrue("Reported message must be cached", row.moveToFirst())
+                row.getString(0)
+            }
+        }
+        for (width in listOf(320, 385, 440)) for (night in listOf(false, true)) {
+            render(prepare(html, night, sender = "noreply@kraken.com", viewportWidth = width), width) { view ->
+                adapt(view)
+                val result = evaluate(view, """
+                    const b=document.getElementById('bondmail-message-body'),r=b.getBoundingClientRect();
+                    const cards=[...b.querySelectorAll('.dm-bg-content,.dm-bg-page')].filter(e=>{
+                      const x=e.getBoundingClientRect();return x.width>0&&(x.right>r.right+1||x.left<r.left-1);
+                    });
+                    const icons=[...b.querySelectorAll('img[data-bondmail-static-artwork]')];
+                    return [b.scrollWidth-b.clientWidth,cards.length,icons.length,
+                      icons.filter(e=>!e.complete||e.naturalWidth===0).length,
+                      icons.filter(e=>e.getBoundingClientRect().width>Number(e.getAttribute('width'))+1).length];
+                """.trimIndent())
+                assertTrue("$width/$night body overflow: $result", result.getInt(0) <= 1)
+                assertEquals("$width/$night cards stay within the body: $result", 0, result.getInt(1))
+                assertEquals(11, result.getInt(2))
+                assertEquals("All known static icons decode offline", 0, result.getInt(3))
+                assertEquals("No enlarged sender icons", 0, result.getInt(4))
+            }
+        }
+    }
+
     @Test fun slicedOfferPreservesOriginalPaletteAndTypographyInNightMode() = runBlocking {
         val base = "https://img.markastorage.com/46ab3bd5/"
         val backgrounds = listOf("HFg01oJ52z7ZE4iK7nEhs7FuZqz7L5", "48VERxCcAz824mJ2BuGPPsTwHOPw1k",

@@ -281,6 +281,9 @@ internal object MailWebViewCache {
         // while leaving a transparent tracking pixel in src. WebView does not execute the sender's
         // lazy-loading JavaScript, so promote those safe URL attributes before rendering.
         normalizeImageSources(document)
+        if (senderDomain == "kraken.com" || senderDomain.endsWith(".kraken.com")) {
+            inlineKrakenStaticArtwork(document)
+        }
         removeExplicitTrackingPixels(document)
         if (header.displayMode == MailDisplayMode.AUTO &&
             (senderDomain == "getblock.io" || senderDomain.endsWith(".getblock.io"))) {
@@ -2017,7 +2020,9 @@ internal object MailWebViewCache {
                 normalized = WIDE_MAX_WIDTH.replace(normalized) { match ->
                     val width = match.groupValues[2].toFloatOrNull() ?: return@replace match.value
                     if (width >= wideThreshold) {
-                        wide = true
+                        // A maximum is a constraint, not a fixed width. Adding wide-layout here
+                        // forces auto-width cards (including their mobile margins) to 100% and
+                        // stretches every nested table, even a 40px brand mark or footer icon.
                         "${match.groupValues[1]}max-width:100%${match.groupValues[3]};"
                     } else {
                         match.value

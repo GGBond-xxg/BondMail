@@ -653,6 +653,8 @@ class MailWebViewCacheTest {
             webView = android.webkit.WebView(instrumentation.targetContext).apply {
                 settings.javaScriptEnabled = true
                 settings.useWideViewPort = true
+                // Match the reader instead of inheriting the test phone's system text zoom.
+                settings.textZoom = prepared.textZoomPercent
                 val density = resources.displayMetrics.density
                 layout(0, 0, (360 * density).toInt(), (900 * density).toInt())
                 webViewClient = object : android.webkit.WebViewClient() {
