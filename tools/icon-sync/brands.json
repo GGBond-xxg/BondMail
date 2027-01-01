@@ -2618,5 +2618,23 @@
       "ping an",
       "pingan"
     ]
+  },
+  "fiat24": {
+    "title": "Fiat24",
+    "sector": "finance",
+    "domains": [
+      "fiat24.com"
+    ],
+    "names": [
+      "fiat24",
+      "fiat 24"
+    ],
+    "sourceUrl": "https://www.fiat24.com/",
+    "license": "Trademark; rights retained by the respective brand",
+    "modifications": "Official three-ring mark from the site header; wordmark omitted, strokes thickened for small avatar sizes.",
+    "namePrefixes": [
+      "fiat24",
+      "fiat 24"
+    ]
   }
 }

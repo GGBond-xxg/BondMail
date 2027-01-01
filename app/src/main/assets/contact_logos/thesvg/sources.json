@@ -694,6 +694,13 @@
     "source": "contact_logos/ferrari.svg (curated)"
   },
   {
+    "key": "fiat24",
+    "source": "contact_logos/fiat24.svg (curated)",
+    "upstreamUrl": "https://www.fiat24.com/",
+    "license": "Trademark; rights retained by the respective brand",
+    "modifications": "Official three-ring mark from the site header; wordmark omitted, strokes thickened for small avatar sizes."
+  },
+  {
     "key": "figma",
     "source": "@thesvg/icons/figma (mono)",
     "license": "CC0-1.0",

@@ -64,6 +64,14 @@ applies theme tint and size only when rendering. Per-icon upstream sources are
 recorded in `app/src/main/assets/contact_logos/simpleicons/gaming-sources.json`.
 See the upstream [disclaimer](https://github.com/simple-icons/simple-icons/blob/4d29a35c954699b389a834aacc97dd6e7e74143c/DISCLAIMER.md).
 
+## Material Symbols (contact_mail icon)
+
+BondMail bundles the `contact_mail` icon from Google Material Symbols as the generic
+"Email contacts" sender category (`app/src/main/assets/contact_logos/mailcontact.svg`).
+The path is used unchanged from `fonts.gstatic.com/s/i/short-term/release/materialsymbolsoutlined/contact_mail/default/24px.svg`.
+Material Symbols is distributed under the Apache License, Version 2.0; the license text is
+included at `licenses/Apache-2.0.txt`.
+
 ## Google Play services authentication / Google Identity Services
 
 BondMail v0.2.24.0 uses `com.google.android.gms:play-services-auth` for the Android Google Identity Services authorization flow. The dependency is obtained from Google's Maven repository and is governed by the applicable Android SDK / Google APIs terms. BondMail does not redistribute a Google Client Secret.

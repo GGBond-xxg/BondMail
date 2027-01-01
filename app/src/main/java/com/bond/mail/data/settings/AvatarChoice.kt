@@ -5,7 +5,7 @@ import java.util.Locale
 
 /** Existing bare category keys and contact emoji remain compatible with the shared picker. */
 object AvatarChoice {
-    val categories = listOf("aidef", "bank", "simcard", "exchange", "sports", "clothes", "shopping", "hotel", "expressdelivery", "airplane", "wallet", "social", "gaming", "entertainment", "education", "food", "transport", "health", "jobs", "developer", "government")
+    val categories = listOf("aidef", "bank", "simcard", "exchange", "sports", "clothes", "shopping", "hotel", "expressdelivery", "airplane", "wallet", "social", "gaming", "entertainment", "education", "food", "transport", "health", "jobs", "developer", "government", "mailcontact")
     fun category(value: String?): String? = value?.removePrefix("icon:")?.takeIf { it in categories }
     fun glyph(value: String?): String? = value?.trim()?.takeIf { it.isNotBlank() && category(it) == null }
     fun isValid(value: String?): Boolean {

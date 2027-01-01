@@ -70,3 +70,8 @@ Original ICON files are not modified. These categories are selected manually.
 Meta: user-supplied ICON/Meta.svg. Path geometry is preserved; gradient paints are
 normalized to a single tint for the current app theme. meta.com and exact Meta names
 use this mark; Facebook and Instagram keep their dedicated icons.
+
+Fiat24 uses the three-ring mark from the official website header (wordmark omitted) and matches
+fiat24.com senders or exact Fiat24 display names. The generic "Email contacts" (mailcontact)
+category uses Google Material Symbols' contact_mail icon (Apache License 2.0) and is selected
+manually from the sender icon picker for personal email contacts without a brand mark.

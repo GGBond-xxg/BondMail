@@ -372,4 +372,15 @@ class BrandMatcherTest {
             assertEquals(expectedKey, BrandMatcher.match(name, address).key)
         }
     }
+
+    @Test fun fiat24MatchesOfficialDomainAndExactNameOnly() {
+        assertEquals("fiat24", BrandMatcher.match("Notice", "notice@fiat24.com").key)
+        assertEquals("fiat24", BrandMatcher.match("Notice", "notice@mail.fiat24.com").key)
+        assertEquals("fiat24", BrandMatcher.match("Fiat24", "notice@example.org").key)
+        assertEquals("fiat24", BrandMatcher.match("Fiat24 AG", "notice@example.org").key)
+        assertEquals("fiat24", BrandMatcher.match("Fiat24 Notifications", "notice@example.org").key)
+        assertEquals("unknown", BrandMatcher.match("Notice", "notice@notfiat24.com").key)
+        assertEquals("unknown", BrandMatcher.match("Fiat", "notice@example.org").key)
+        assertEquals("unknown", BrandMatcher.match("Fiat24x", "notice@example.org").key)
+    }
 }

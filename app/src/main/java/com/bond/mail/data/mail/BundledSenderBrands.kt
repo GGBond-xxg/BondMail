@@ -60,6 +60,7 @@ internal object BundledSenderBrands {
         Entry("eventbrite", "Eventbrite", listOf("eventbrite.com"), listOf("eventbrite")),
         Entry("evernote", "Evernote", listOf("evernote.com"), listOf("evernote")),
         Entry("fedex", "FedEx", listOf("fedex.com"), listOf("fedex")),
+        Entry("fiat24", "Fiat24", listOf("fiat24.com"), listOf("fiat24", "fiat 24"), listOf("fiat24", "fiat 24")),
         Entry("figma", "Figma", listOf("figma.com"), listOf("figma")),
         Entry("fitbit", "Fitbit", listOf("fitbit.com"), listOf("fitbit")),
         Entry("fiverr", "Fiverr", listOf("fiverr.com"), listOf("fiverr")),
